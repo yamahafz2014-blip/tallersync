@@ -1274,7 +1274,6 @@ async function saveFormCore(){
       {nombre:$('#mec2').value.trim(), fecha:$('#mec2Fecha').value},
       {nombre:$('#mec3').value.trim(), fecha:$('#mec3Fecha').value}
     ], garantia:($('#garantia')?.value||''), proxService:parseInt($('#proxService')?.value||0)||0, observaciones:$('#observ').value.trim(),
-    checklist,
     checklist: tempChecklist,
     total, updatedAt:Date.now(), createdAt: Date.now()
   };
@@ -1530,12 +1529,12 @@ const CHECKLIST_FRENOS = [
 ];
 
 const CHECKLIST_TREN_DEL = [
-[58,"TREN DELANTERO","Amortiguadores - pérdida / eficacia"],
-[59,"TREN DELANTERO","Espiral / cazoletas"],
+[58,"TREN DELANTERO","Amortiguadores / espirales"],
+[59,"TREN DELANTERO","Cazoletas / crapodinas"],
 [60,"TREN DELANTERO","Parrillas / bujes"],
 [61,"TREN DELANTERO","Rótulas"],
 [62,"TREN DELANTERO","Extremos y precaps"],
-[63,"TREN DELANTERO","Barra estabilizadora / bieletas"],
+[63,"TREN DELANTERO","Bieletas / barra estabilizadora / bujes"],
 [64,"TREN DELANTERO","Rodamientos de rueda"],
 [65,"TREN DELANTERO","Alineación / convergencia"],
 [66,"TREN DELANTERO","Neumáticos - desgaste"],
@@ -1719,6 +1718,43 @@ function renderChecklist(filterCat=null){
   container.appendChild(backBtn);
 }
 
+// --- AUTOGUARDADO CHECKLIST ---
+function autoSaveChecklist(){
+  collectTempChecklist();
+  updateResumen();
+  if(state.editingId){
+    const t = db.trabajos.find(x=>x.id===state.editingId);
+    if(t){
+      t.checklist = {...tempChecklist};
+      t.updatedAt = Date.now();
+      saveLocal();
+      try{
+        if(window.fb && fb.dbfs){
+          const ref = fb.doc(fb.dbfs, 'talleres', TALLER_ID, 'trabajos', t.id);
+          fb.setDoc(ref, {checklist: t.checklist, updatedAt: Date.now()}, {merge:true}).catch(()=>{});
+        }
+      }catch(e){}
+    }
+  }
+}
+document.addEventListener('DOMContentLoaded', ()=>{
+  const cont = document.getElementById('checklistContainer');
+  if(cont){
+    cont.addEventListener('change', (e)=>{
+      if(e.target.matches('input[type="radio"], textarea')){
+        clearTimeout(window._chkTimer);
+        window._chkTimer = setTimeout(autoSaveChecklist, 350);
+      }
+    });
+    cont.addEventListener('input', (e)=>{
+      if(e.target.matches('textarea')){
+        clearTimeout(window._chkTimer);
+        window._chkTimer = setTimeout(autoSaveChecklist, 600);
+      }
+    });
+  }
+});
+
 function openChecklist(){
   const pat = document.getElementById('vehPatente').value || 'Sin patente';
   const cli = document.getElementById('cliNombre').value || '';
@@ -1753,6 +1789,23 @@ function closeChecklist(save, keepOpen=false){
     collectTempChecklist();
     updateResumen();
     try{
+      // --- GUARDAR CHECKLIST EN EL TRABAJO ACTUAL ---
+      if(state.editingId){
+        const t = db.trabajos.find(x=>x.id===state.editingId);
+        if(t){
+          t.checklist = {...tempChecklist};
+          t.updatedAt = Date.now();
+          saveLocal();
+          try{
+            if(window.fb && fb.dbfs && typeof TALLER_ID!=='undefined'){
+              const ref = fb.doc(fb.dbfs, 'talleres', TALLER_ID, 'trabajos', t.id);
+              fb.setDoc(ref, {checklist: t.checklist, updatedAt: Date.now()}, {merge:true}).catch(()=>{});
+            }
+          }catch(e){}
+        }
+      } else {
+        saveLocalSoon();
+      }
       const toast = document.createElement('div');
       toast.textContent = '✓ Checklist guardado';
       toast.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:10px 18px;border-radius:20px;z-index:9999;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,.3)';
