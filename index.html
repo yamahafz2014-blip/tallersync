@@ -1164,6 +1164,8 @@ function openForm(id=null){
     tempFotos = [];
     tempChecklist = {};
   }
+  window.currentChecklistCat = null;
+  { const _cc = document.getElementById('checklistContainer'); if(_cc) _cc.innerHTML = ''; }
   renderFotos();
   updateResumen();
   calcTotales();
@@ -1646,6 +1648,10 @@ async function handleFiles(files){
 
 
 function renderChecklist(filterCat=null){
+  // Guardar lo que haya en la categoría actual antes de cambiar
+  if(window.currentChecklistCat){
+    try{ collectTempChecklist(); }catch(e){}
+  }
   window.currentChecklistCat = filterCat;
 
   const container = document.getElementById('checklistContainer');
@@ -1762,19 +1768,26 @@ function openChecklist(){
   const modelo = document.getElementById('vehModelo').value || '';
   const km = document.getElementById('vehKm').value || '';
   document.getElementById('checklistHeaderInfo').innerHTML = `<b>Patente:</b> ${escHTML(pat)} &nbsp; <b>Cliente:</b> ${escHTML(cli)}<br><b>Vehículo:</b> ${escHTML(marca)} ${escHTML(modelo)} &nbsp; <b>KM:</b> ${escHTML(km)}`;
+  // Limpiar lo que quedó dibujado de un trabajo anterior para que no se mezcle con este
+  window.currentChecklistCat = null;
+  document.getElementById('checklistContainer').innerHTML = '';
   renderChecklist();
   document.getElementById('checklistModal').classList.add('open');
 }
 
 function collectTempChecklist(){
-  const obj = {};
-  for(let i=1;i<=77;i++){
+  // Solo actualiza los ítems que están dibujados en pantalla (la sección abierta).
+  // Los ítems de las otras secciones se conservan tal cual estaban.
+  const obj = {...tempChecklist};
+  document.querySelectorAll('#checklistContainer textarea[data-obs]').forEach(obs=>{
+    const i = obs.getAttribute('data-obs');
     const sel = document.querySelector(`#checklistContainer input[name="chk_${i}"]:checked`);
-    const obs = document.querySelector(`#checklistContainer textarea[data-obs="${i}"]`);
-    if(sel || (obs && obs.value.trim())){
-      obj[i] = {v: sel?sel.value:'', o: obs?obs.value.trim():''};
+    if(sel || obs.value.trim()){
+      obj[i] = {v: sel?sel.value:'', o: obs.value.trim()};
+    } else {
+      delete obj[i];
     }
-  }
+  });
   tempChecklist = obj;
   return obj;
 }
@@ -1785,6 +1798,7 @@ function updateResumen(){
 }
 
 function closeChecklist(save, keepOpen=false){
+  if(!save){ try{ autoSaveChecklist(); }catch(e){} }
   if(save){
     collectTempChecklist();
     updateResumen();
@@ -1921,7 +1935,7 @@ async function generarPDF(){
   let tituloPDF = 'PLANILLA DE CONTROL MOTOR - CHECKLIST TALLER';
   let nombreCategoria = 'Motor';
   
-  const cat = window.currentChecklistCat || 'MOTOR';
+  const cat = window.currentChecklistCat || 'TODOS';
   if(cat === 'FRENOS'){
     checklistData = typeof CHECKLIST_FRENOS !== 'undefined' ? CHECKLIST_FRENOS : CHECKLIST_ITEMS;
     tituloPDF = 'PLANILLA DE CONTROL FRENOS - CHECKLIST TALLER';
@@ -1975,11 +1989,33 @@ async function generarPDF(){
     doc.text(`* ${taller.observaciones}`, 40, y, {maxWidth:515}); y+=16;
   }
   
-  const rows = [];
-  checklistData.forEach(([n,cat,desc])=>{
+  const filaItem = ([n,catItem,desc])=>{
     const d = tempChecklist[n]||{v:'',o:''};
-    rows.push([n, `${cat} - ${desc}`, d.v==='B'?'X':'', d.v==='R'?'X':'', d.v==='M'?'X':'', d.v==='C'?'X':'', d.o||'']);
-  });
+    // Solo incluir ítems que fueron marcados o tienen observación
+    if(d.v || (d.o && d.o.trim()!=='')){
+      return [n, `${catItem} - ${desc}`, d.v==='B'?'X':'', d.v==='R'?'X':'', d.v==='M'?'X':'', d.v==='C'?'X':'', d.o||''];
+    }
+    return null;
+  };
+  const rows = [];
+  if(cat === 'TODOS'){
+    // PDF completo: las 4 secciones, cada una con lo que se completó
+    [['MOTOR',CHECKLIST_ITEMS],['FRENOS',CHECKLIST_FRENOS],['TREN DELANTERO',CHECKLIST_TREN_DEL],['TREN TRASERO',CHECKLIST_TREN_TRAS]].forEach(([nombreSec,lista])=>{
+      const filas = lista.map(filaItem).filter(Boolean);
+      if(filas.length){
+        rows.push([{content:nombreSec, colSpan:7, styles:{fillColor:[40,40,40], textColor:255, fontStyle:'bold', halign:'left'}}]);
+        filas.forEach(f=>rows.push(f));
+      }
+    });
+  } else {
+    // PDF individual: solo los ítems completados de la sección abierta
+    checklistData.forEach(it=>{ const f = filaItem(it); if(f) rows.push(f); });
+  }
+
+  // Si no hay ítems marcados, avisar en el PDF
+  if(rows.length===0){
+    rows.push(['','No se marcaron ítems en este checklist','','','','','']);
+  }
   
   doc.autoTable({
     startY: y,
