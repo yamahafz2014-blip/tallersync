@@ -1717,11 +1717,52 @@ function renderChecklist(filterCat=null){
     container.appendChild(div);
   });
   
+  // Botón restablecer a 0 la sección abierta (solo en las 4 secciones)
+  if(filterCat!=='TODOS'){
+    const nombresSec = {'MOTOR':'Motor','FRENOS':'Frenos','TREN DELANTERO':'Tren Delantero','TREN TRASERO':'Tren Trasero'};
+    const resetWrap = document.createElement('div');
+    resetWrap.style.marginTop = '20px';
+    resetWrap.innerHTML = `<button class="btn btn-block" onclick="resetChecklistSeccion('${filterCat}')" style="background:transparent;border:1px solid #ef4444;color:#ef4444;padding:14px;font-size:15px;font-weight:700">🔄 Restablecer ${nombresSec[filterCat]||filterCat} a 0</button>`;
+    container.appendChild(resetWrap);
+  }
+
   // Botón volver a secciones - ABAJO DE TODO
   const backBtn = document.createElement('div');
   backBtn.style.marginTop = '24px';
   backBtn.innerHTML = `<button class="btn btn-block" onclick="renderChecklist()" style="background:var(--muted2);padding:14px;font-size:15px;font-weight:700">← Volver a secciones</button>`;
   container.appendChild(backBtn);
+}
+
+// --- RESTABLECER A 0 UNA SECCIÓN DEL CHECKLIST ---
+function resetChecklistSeccion(cat){
+  const mapa = {
+    'MOTOR':['Motor',CHECKLIST_ITEMS],
+    'FRENOS':['Frenos',CHECKLIST_FRENOS],
+    'TREN DELANTERO':['Tren Delantero',CHECKLIST_TREN_DEL],
+    'TREN TRASERO':['Tren Trasero',CHECKLIST_TREN_TRAS]
+  };
+  const m = mapa[cat];
+  if(!m) return;
+  const [nombre, lista] = m;
+  if(!confirm(`¿Restablecer a 0 la sección ${nombre}?\nSe borran todas las marcas y observaciones de esta sección.`)) return;
+
+  // Borrar solo los ítems de esta sección; las otras secciones no se tocan
+  const nuevo = {...tempChecklist};
+  lista.forEach(([n])=>{ delete nuevo[n]; });
+  tempChecklist = nuevo;
+
+  // Limpiar lo que está dibujado para que no se vuelva a recoger
+  document.querySelectorAll('#checklistContainer input[type="radio"]').forEach(r=>{ r.checked = false; });
+  document.querySelectorAll('#checklistContainer textarea[data-obs]').forEach(t=>{ t.value = ''; });
+
+  autoSaveChecklist();      // guarda en el trabajo (y en la nube si corresponde)
+  renderChecklist(cat);     // vuelve a dibujar la sección en blanco
+
+  const toast = document.createElement('div');
+  toast.textContent = `✓ ${nombre} restablecido a 0`;
+  toast.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#16a34a;color:#fff;padding:10px 18px;border-radius:20px;z-index:9999;font-weight:bold;box-shadow:0 4px 12px rgba(0,0,0,.3)';
+  document.body.appendChild(toast);
+  setTimeout(()=>toast.remove(), 1800);
 }
 
 // --- AUTOGUARDADO CHECKLIST ---
@@ -1737,7 +1778,7 @@ function autoSaveChecklist(){
       try{
         if(window.fb && fb.dbfs){
           const ref = fb.doc(fb.dbfs, 'talleres', TALLER_ID, 'trabajos', t.id);
-          fb.setDoc(ref, {checklist: t.checklist, updatedAt: Date.now()}, {merge:true}).catch(()=>{});
+          fb.setDoc(ref, {checklist: t.checklist, updatedAt: Date.now()}, {mergeFields:['checklist','updatedAt']}).catch(()=>{});
         }
       }catch(e){}
     }
@@ -1813,7 +1854,7 @@ function closeChecklist(save, keepOpen=false){
           try{
             if(window.fb && fb.dbfs && typeof TALLER_ID!=='undefined'){
               const ref = fb.doc(fb.dbfs, 'talleres', TALLER_ID, 'trabajos', t.id);
-              fb.setDoc(ref, {checklist: t.checklist, updatedAt: Date.now()}, {merge:true}).catch(()=>{});
+              fb.setDoc(ref, {checklist: t.checklist, updatedAt: Date.now()}, {mergeFields:['checklist','updatedAt']}).catch(()=>{});
             }
           }catch(e){}
         }
