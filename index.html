@@ -609,7 +609,7 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
  </div>
 </section>
 <section id="view-stock" class="view"><div class="section-title">Stock de repuestos</div><div id="stockMsg"></div><div class="cards" id="stockCards" style="margin-bottom:12px"></div><div id="stockAuto"></div>
-<div style="display:grid;gap:8px;margin-bottom:10px"><button type="button" class="btn btn-primary btn-block" id="btnStockNuevo" style="display:none">+ Nuevo repuesto</button><button type="button" class="btn btn-block" id="btnStockCompras" style="display:none">Copiar lista de compras</button></div>
+<div style="display:grid;gap:8px;margin-bottom:10px"><button type="button" class="btn btn-primary btn-block" id="btnStockNuevo" style="display:none">+ Nuevo repuesto</button><button type="button" class="btn btn-block" id="btnStockCompras" style="display:none">Lista de compras</button></div>
 <input class="input" id="stockSearch" placeholder="Buscar por nombre, código, ubicación o proveedor" style="margin-bottom:10px"><div id="stockChips" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button type="button" class="chip active" data-f="todos">Todos</button><button type="button" class="chip" data-f="bajo">Bajo mínimo</button><button type="button" class="chip" data-f="cero">Sin stock</button></div><div class="list" id="stockList"></div></section>
 <section id="view-mis-trabajos" class="view"><div class="section-title">Mis trabajos</div><button type="button" class="btn btn-sm" onclick="renderMisTrabajos()">Actualizar</button><div id="misTrabajosResultado" style="margin-top:10px"></div></section></main>
 
@@ -650,7 +650,10 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
             <div class="field"><label>Teléfono</label><input class="input" id="cliTel" inputmode="tel" placeholder="11 5555 1234"></div>
             <div class="field"><label>DNI / CUIT</label><input class="input" id="cliDni" placeholder="20-12345678-9"></div>
           </div>
-          <datalist id="clientesList"></datalist><div style="margin-top:10px"><label class="fs-check"><input type="checkbox" id="ownerChange"> Registrar cambio de dueño en este trabajo</label><div class="small">Solo admin. Conserva los trabajos anteriores.</div><label>Fecha del cambio</label><input type="date" id="ownerChangeDate" class="input"></div>
+          <datalist id="clientesList"></datalist><input type="checkbox" id="ownerChange" hidden><input type="date" id="ownerChangeDate" hidden>
+          <div id="ownHist" class="own-hist"></div>
+          <button type="button" class="btn btn-block own-btn" id="btnOwnToggle"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M21 3l-7 7M8 21H3v-5M3 21l7-7"/></svg>Cambio de dueño</button>
+          <div id="ownPanel" class="own-panel" hidden></div>
         </div>
 
         <div class="form-section fs fs-veh" id="vehiculoSection">
@@ -668,6 +671,11 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
           </div>
         </div>
 
+        <div class="form-section fs fs-rec">
+          <div class="section-title fs-head"><span class="fs-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg></span><span class="fs-tt"><b>Recepción del vehículo</b><small>Estado del auto al ingresar: daños, fotos, tablero</small></span></div>
+          <button type="button" class="btn btn-block fs-btn-pri" id="btnOpenRecepcion">Abrir recepción</button>
+          <p class="small fs-note" id="recResumen">Sin completar</p>
+        </div>
         <div class="form-section fs fs-tra">
           <div class="section-title fs-head"><span class="fs-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><span class="fs-tt"><b>Trabajo</b><small>Fechas, estado y detalle de la orden</small></span></div>
           <div class="grid2">
@@ -796,6 +804,24 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
  </div></div>
 </div>
 
+<!-- RECEPCION MODAL -->
+<div id="recepcionModal" class="modal" aria-hidden="true">
+  <div class="sheet">
+    <div class="sheet-head">
+      <button class="icon-btn" id="btnCerrarRec" aria-label="Cerrar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2"/></svg></button>
+      <div class="sheet-title">Recepción del vehículo</div>
+    </div>
+    <div class="sheet-body">
+      <div id="recHeaderInfo" class="rec-head"></div>
+      <div id="recBody"></div>
+      <div class="rec-actions">
+        <button type="button" class="chk-btn pri" id="btnRecGuardar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Guardar recepción</button>
+        <button type="button" class="chk-btn wa" id="btnRecPDF"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M9 15h6M9 18h4"/></svg>PDF por WhatsApp</button>
+        <button type="button" class="chk-btn sec" id="btnRecVolver"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Volver al trabajo</button>
+      </div>
+    </div>
+  </div>
+</div>
 <!-- CHECKLIST MODAL -->
 <div id="checklistModal" class="modal" aria-hidden="true">
   <div class="sheet">
@@ -1255,15 +1281,19 @@ function openForm(id=null){
     if(t){
       tempFotos = t.fotos ? [...t.fotos] : [];
       tempChecklist = t.checklist ? {...t.checklist} : {};
+      tempRecepcion = t.recepcion ? JSON.parse(JSON.stringify(t.recepcion)) : {};
     }
   } else {
     tempFotos = [];
     tempChecklist = {};
+    tempRecepcion = {};
   }
   window.currentChecklistCat = null;
   { const _cc = document.getElementById('checklistContainer'); if(_cc) _cc.innerHTML = ''; }
   renderFotos();
   updateResumen();
+  try{ updateRecResumen(); }catch(e){}
+  try{ document.getElementById('ownerChange').checked=false; document.getElementById('ownPanel').hidden=true; ownRefresh(); }catch(e){}
   calcTotales();
   updateDatalists();
   actualizarBloqueoMecanicos();
@@ -1373,6 +1403,7 @@ async function saveFormCore(){
       {nombre:$('#mec3').value.trim(), fecha:$('#mec3Fecha').value}
     ], garantia:($('#garantia')?.value||''), proxService:parseInt($('#proxService')?.value||0)||0, observaciones:$('#observ').value.trim(),
     checklist: tempChecklist,
+    recepcion: tempRecepcion,
     total, updatedAt:Date.now(), createdAt: Date.now()
   };
   try{repPrepareSave(data,existing,adminSave);}catch(e){alert(e.message);return;}
@@ -1408,6 +1439,7 @@ async function saveFormCore(){
   }
   $('#ownerChange').checked=false;
   state.editingId=data.id;
+  try{ ownRefresh(); }catch(e){}
   actualizarBloqueoMecanicos();
   const saved=await saveDB();
   if(!saved)return;
@@ -1656,6 +1688,7 @@ const CHECKLIST_ALL = [...CHECKLIST_ITEMS, ...CHECKLIST_FRENOS, ...CHECKLIST_TRE
 
 
 let tempChecklist = {};
+let tempRecepcion = {};
 let tempFotos = [];
 let fotoActualIndex = -1;
 
@@ -4303,7 +4336,7 @@ function cambiarMesCalendario(d){
     let list=items.filter(i=>(filtro==='todos'||(filtro==='bajo'&&estado(i)!=='ok')||(filtro==='cero'&&estado(i)==='zero'))&&(!t||[i.codigo,i.nombre,i.ubicacion,i.proveedor].some(x=>String(x||'').toLowerCase().includes(t))));
     list.sort((x,y)=>String(x.nombre||'').localeCompare(String(y.nombre||''),'es'));
     const shown=list.slice(0,limit);
-    $s('#stockList').innerHTML=shown.map(i=>{const e=estado(i);return '<div class="item" data-id="'+escHTML(i.id)+'"><div><div style="font-weight:800">'+escHTML(i.nombre||'(sin nombre)')+'</div><div class="stk-sub">'+(i.codigo?escHTML(i.codigo)+' · ':'')+escHTML(i.ubicacion||'sin ubicación')+(i.proveedor?' · '+escHTML(i.proveedor):'')+'</div>'+(e!=='ok'?'<span class="stk-b '+e+'">'+(e==='zero'?'Sin stock':'Stock bajo · mín. '+num(i.minimo))+'</span>':'')+'</div><div class="stk-qty">'+num(i.cantidad)+'</div></div>';}).join('')+(list.length>limit?'<button class="btn" id="stockMas" style="width:100%;margin:10px 0">Ver más ('+(list.length-limit)+' restantes)</button>':'')||'<div class="empty">'+(ready?(items.length?'No hay resultados.':'Todavía no hay repuestos cargados.'):'Cargando stock…')+'</div>';
+    $s('#stockList').innerHTML=shown.map(i=>{const e=estado(i);return '<div class="item'+(i.fotos&&i.fotos[0]?' skf-has':'')+'" data-id="'+escHTML(i.id)+'">'+(i.fotos&&i.fotos[0]?'<img class="skf-th" src="'+i.fotos[0]+'" alt="">':'')+'<div><div style="font-weight:800">'+escHTML(i.nombre||'(sin nombre)')+'</div><div class="stk-sub">'+(i.codigo?escHTML(i.codigo)+' · ':'')+escHTML(i.ubicacion||'sin ubicación')+(i.proveedor?' · '+escHTML(i.proveedor):'')+'</div>'+(e!=='ok'?'<span class="stk-b '+e+'">'+(e==='zero'?'Sin stock':'Stock bajo · mín. '+num(i.minimo))+'</span>':'')+'</div><div class="stk-qty">'+num(i.cantidad)+'</div></div>';}).join('')+(list.length>limit?'<button class="btn" id="stockMas" style="width:100%;margin:10px 0">Ver más ('+(list.length-limit)+' restantes)</button>':'')||'<div class="empty">'+(ready?(items.length?'No hay resultados.':'Todavía no hay repuestos cargados.'):'Cargando stock…')+'</div>';
     document.querySelectorAll('#stockList .item').forEach(el=>el.onclick=()=>sheet(items.find(i=>i.id===el.dataset.id)));
     const m=$s('#stockMas');if(m)m.onclick=()=>{limit+=60;render();};
   }
@@ -4345,6 +4378,8 @@ function cambiarMesCalendario(d){
     const f=$s('#stkForzar');if(f)f.onclick=()=>{forzar=true;reconcile();};}
   function toast(msg){let t=$s('#stkToast');if(!t){t=document.createElement('div');t.id='stkToast';t.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:9500;background:#12351f;color:#bff5d3;border:1px solid #2f7a4d;border-radius:12px;padding:10px 12px;font-size:13px;font-weight:700;text-align:center';document.body.appendChild(t);}t.textContent=msg;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>{t.style.display='none';},6000);}
   function close(){const s=$s('#stockSheet');if(s)s.remove();}
+  function skComprimir(file){return new Promise((ok,ko)=>{const r=new FileReader();r.onerror=ko;r.onload=()=>{const im=new Image();im.onerror=ko;im.onload=()=>{const M=800,k=Math.min(1,M/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',0.7));};im.src=r.result;};r.readAsDataURL(file);});}
+  function skVer(src){const v=document.createElement('div');v.id='skVer';v.innerHTML='<img src="'+src+'" alt="Foto del repuesto">';v.onclick=()=>v.remove();document.body.appendChild(v);}
   function sheet(it){
     const a=admin(),nuevo=!it;if(nuevo&&!a)return;if(!it)it={};close();
     const o=document.createElement('div');o.id='stockSheet';
@@ -4352,14 +4387,20 @@ function cambiarMesCalendario(d){
     const movs=(it.movs||[]).slice().sort((x,y)=>y.t-x.t).slice(0,10).map(m=>'<div class="stk-mov"><b>'+(m.delta>0?'+':'')+m.delta+'</b> · '+escHTML(m.motivo||'')+' · '+new Date(m.t).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' · '+escHTML(m.por||'')+'</div>').join('');
     o.innerHTML='<div class="box"><h3>'+(nuevo?'Nuevo repuesto':escHTML(it.nombre||'Repuesto'))+'</h3>'+f('skNombre','Nombre',it.nombre)+'<div class="grid2">'+f('skCodigo','Código',it.codigo)+f('skUbic','Ubicación',it.ubicacion,'placeholder="Estante / cajón"')+'</div><div class="grid2">'+f('skProv','Proveedor',it.proveedor)+f('skMin','Stock mínimo',it.minimo==null?0:it.minimo,'inputmode="decimal"')+'</div>'+(a?f('skCosto','Costo unitario',it.costo==null?'':it.costo,'inputmode="decimal"'):'')+(nuevo?f('skCant','Cantidad inicial',0,'inputmode="decimal"'):'<div class="card" style="margin:6px 0 12px"><h3>Cantidad actual</h3><div class="value">'+num(it.cantidad)+'</div></div>')
       +(a&&!nuevo?'<div class="section-title" style="margin-top:6px">Ajustar stock</div><div class="grid2"><div class="field"><label>Cantidad</label><input class="input" id="skDelta" inputmode="decimal" placeholder="Ej: 4"></div><div class="field"><label>Motivo</label><select id="skMotivo"><option>Compra / ingreso</option><option>Uso en taller</option><option>Conteo / corrección</option><option>Pérdida / rotura</option><option>Devolución</option></select></div></div><div class="grid2"><button type="button" class="btn btn-primary" id="skSuma">Sumar</button><button type="button" class="btn" id="skResta">Restar</button></div>':'')
-      +(movs?'<div class="section-title">Últimos movimientos</div>'+movs:'')
+      +'<div class="section-title" style="margin-top:6px">Fotos <span class="stk-sub" style="display:inline">(máx. 3)</span></div><div class="skf-grid" id="skFotos"></div>'+(movs?'<div class="section-title">Últimos movimientos</div>'+movs:'')
       +'<div class="grid2" style="margin-top:14px">'+(a?'<button type="button" class="btn btn-primary" id="skGuardar">'+(nuevo?'Crear':'Guardar datos')+'</button>':'<span></span>')+'<button type="button" class="btn" id="skCerrar">Cerrar</button></div>'+'</div>';
     document.body.appendChild(o);o.onclick=e=>{if(e.target===o)close();};$s('#skCerrar').onclick=close;
     const ci=$s('#skCodigo');if(a&&ci){const w=document.createElement('div');w.className='skn-codewrap';ci.parentNode.insertBefore(w,ci);w.appendChild(ci);const b=document.createElement('button');b.type='button';b.className='skn-scan';b.title='Escanear código con la cámara';b.setAttribute('aria-label','Escanear código con la cámara');b.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>';b.onclick=async()=>{const code=await tsScanCode();if(code)ci.value=code;};w.appendChild(b);}
+    let fotos=(it.fotos||[]).slice(0,3);
+    const drawF=()=>{const g=$s('#skFotos');if(!g)return;g.innerHTML=fotos.map((f,i)=>'<div class="skf"><img src="'+f+'" data-i="'+i+'" alt="Foto '+(i+1)+'">'+(a?'<button type="button" class="skf-x" data-x="'+i+'" aria-label="Quitar foto">✕</button>':'')+'</div>').join('')+(a&&fotos.length<3?'<button type="button" class="skf skf-add" id="skFotoAdd"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg><span>Agregar foto</span></button>':'')+(!a&&!fotos.length?'<div class="stk-sub">Sin fotos.</div>':'');
+      g.querySelectorAll('img').forEach(im=>im.onclick=()=>skVer(fotos[+im.dataset.i]));
+      g.querySelectorAll('.skf-x').forEach(b=>b.onclick=()=>{fotos.splice(+b.dataset.x,1);drawF();});
+      const ad=$s('#skFotoAdd');if(ad)ad.onclick=()=>{const inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;inp.onchange=async()=>{for(const f of [...inp.files].slice(0,3-fotos.length)){try{fotos.push(await skComprimir(f));}catch(e){alert('No se pudo cargar la foto.');}}drawF();};inp.click();};};
+    drawF();
     const val=id=>($s('#'+id)||{}).value||'';
     if(a&&$s('#skGuardar'))$s('#skGuardar').onclick=()=>{
       const nombre=val('skNombre').trim();if(!nombre){alert('Poné el nombre del repuesto.');return;}
-      const d={nombre,codigo:val('skCodigo').trim(),ubicacion:val('skUbic').trim(),proveedor:val('skProv').trim(),minimo:Math.max(0,num(val('skMin'))),costo:Math.max(0,num(val('skCosto'))),updatedAt:Date.now()};
+      const d={nombre,codigo:val('skCodigo').trim(),ubicacion:val('skUbic').trim(),proveedor:val('skProv').trim(),minimo:Math.max(0,num(val('skMin'))),costo:Math.max(0,num(val('skCosto'))),fotos,updatedAt:Date.now()};
       if(nuevo){const id=nid(),c=Math.max(0,num(val('skCant')));write(fb.setDoc(REF(id),Object.assign({id,activo:true,cantidad:c,createdAt:Date.now(),movs:c?[{id:nid(),t:Date.now(),delta:c,motivo:'Alta / cantidad inicial',por:who()}]:[]},d)));}
       else write(fb.updateDoc(REF(it.id),d));
       close();};
@@ -4375,8 +4416,46 @@ function cambiarMesCalendario(d){
     $s('#sknCam').onclick=async()=>{close();const code=await tsScanCode();if(!code)return;const ex=items.find(i=>String(i.codigo||'').trim().toLowerCase()===code.trim().toLowerCase());
       if(ex&&confirm('El código '+code+' ya está cargado como "'+(ex.nombre||'')+'". ¿Abrir ese repuesto?')){sheet(ex);return;}
       sheet(null);const c=$s('#skCodigo');if(c)c.value=code;const n=$s('#skNombre');if(n)n.focus();};}
-  function compras(){const txt=items.filter(i=>estado(i)!=='ok').map(i=>'- '+(i.codigo?i.codigo+' ':'')+i.nombre+': pedir '+falta(i)+(i.proveedor?' ('+i.proveedor+')':'')).join('\n');
-    (navigator.clipboard?navigator.clipboard.writeText(txt).then(()=>alert('Lista de compras copiada.')):Promise.reject()).catch(()=>alert('Lista de compras:\n\n'+txt));}
+  function compras(){close();
+    const lista=items.filter(i=>estado(i)!=='ok').sort((x,y)=>String(x.proveedor||'').localeCompare(String(y.proveedor||''),'es')||String(x.nombre||'').localeCompare(String(y.nombre||''),'es'));
+    const sel=new Map(lista.map(i=>[i.id,{on:true,q:falta(i)||1}]));
+    const o=document.createElement('div');o.id='stockSheet';
+    o.innerHTML='<div class="box"><h3>Lista de compras</h3><p class="stk-sub" style="margin:-6px 0 12px">Repuestos sin stock o bajo el mínimo. Ajustá la cantidad a pedir y destildá los que no quieras pedir.</p><div id="cmpList">'
+      +lista.map(i=>{const e=estado(i);return '<div class="cmp-row" data-id="'+escHTML(i.id)+'"><input type="checkbox" checked aria-label="Incluir"><div><b>'+escHTML(i.nombre||'(sin nombre)')+'</b><div class="stk-sub">'+(i.codigo?'Código '+escHTML(i.codigo):'Sin código')+(i.proveedor?' · '+escHTML(i.proveedor):'')+'</div><span class="cmp-b '+e+'">'+(e==='zero'?'Sin stock':'Stock '+num(i.cantidad)+' · mín. '+num(i.minimo))+'</span></div><input class="input cmp-q" inputmode="decimal" value="'+(falta(i)||1)+'" aria-label="Cantidad a pedir"></div>';}).join('')
+      +'</div><div class="cmp-acts"><button type="button" class="btn cmp-pdf" id="cmpPDF">Generar PDF del pedido</button><button type="button" class="btn" id="cmpCopiar">Copiar texto</button><button type="button" class="btn" id="skCerrar">Cerrar</button></div></div>';
+    document.body.appendChild(o);o.onclick=e=>{if(e.target===o)close();};$s('#skCerrar').onclick=close;
+    o.querySelectorAll('.cmp-row').forEach(r=>{const st=sel.get(r.dataset.id),cb=r.querySelector('input[type=checkbox]'),qi=r.querySelector('.cmp-q');
+      cb.onchange=()=>{st.on=cb.checked;r.classList.toggle('off',!cb.checked);};
+      qi.oninput=()=>{st.q=num(qi.value);};});
+    const elegidos=()=>lista.filter(i=>sel.get(i.id).on&&sel.get(i.id).q>0).map(i=>({i,q:sel.get(i.id).q}));
+    $s('#cmpCopiar').onclick=()=>{const p=elegidos();if(!p.length){alert('No hay repuestos seleccionados.');return;}
+      const txt='Pedido de repuestos\n'+p.map(({i,q})=>'- '+q+' x '+(i.codigo?i.codigo+' ':'')+i.nombre+(i.proveedor?' ('+i.proveedor+')':'')).join('\n');
+      (navigator.clipboard?navigator.clipboard.writeText(txt).then(()=>alert('Lista copiada.')):Promise.reject()).catch(()=>alert(txt));};
+    $s('#cmpPDF').onclick=async()=>{const p=elegidos();if(!p.length){alert('No hay repuestos seleccionados.');return;}
+      try{
+        if(!window.jspdf){alert('PDF no disponible');return;}
+        const {jsPDF}=window.jspdf,doc=new jsPDF({unit:'pt',format:'a4'}),taller=JSON.parse(localStorage.getItem('tallersync_taller')||'{}');
+        const M=40,W=515;let y;
+        doc.setFillColor(190,0,0);doc.rect(0,0,595,60,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(20);
+        let lx=M;const logo=localStorage.getItem('tallersync_logo')||taller.logo;if(logo){try{doc.addImage(logo,'PNG',M,5,85,50);lx=M+95;}catch(e){}}
+        fitTallerName(doc,(taller.nombre||'TALLER').toUpperCase(),lx,38,260,20);
+        doc.setFontSize(9);doc.setFont('helvetica','normal');doc.text('Pedido de repuestos',410,22);doc.text('Fecha: '+new Date().toLocaleDateString('es-AR'),410,35);
+        if(taller.telefono)doc.text('Tel '+taller.telefono,410,48);
+        y=86;doc.setTextColor(0);
+        const head=()=>{doc.setFillColor(190,0,0);doc.rect(M,y,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(9.5);
+          doc.text('CANT.',M+8,y+13.5);doc.text('CÓDIGO',M+52,y+13.5);doc.text('DESCRIPCIÓN',M+160,y+13.5);doc.text('PROVEEDOR',M+390,y+13.5);doc.setTextColor(0);y+=20;};
+        head();
+        p.forEach(({i,q},k)=>{const d=doc.splitTextToSize(String(i.nombre||''),220),pr=doc.splitTextToSize(String(i.proveedor||'-'),120),cd=doc.splitTextToSize(String(i.codigo||'-'),100);
+          const h=Math.max(d.length,pr.length,cd.length)*12+10;if(y+h>800){doc.addPage();y=40;head();}
+          if(k%2===0){doc.setFillColor(246,246,246);doc.rect(M,y,W,h,'F');}
+          doc.setFontSize(10);doc.setFont('helvetica','bold');doc.text(String(q),M+8,y+15);doc.setFont('helvetica','normal');
+          doc.text(cd,M+52,y+15);doc.text(d,M+160,y+15);doc.text(pr,M+390,y+15);y+=h;});
+        y+=14;doc.setFontSize(10);doc.setFont('helvetica','bold');doc.text('Total de ítems: '+p.length+'   ·   Unidades: '+p.reduce((s,x)=>s+x.q,0),M,y);
+        const fn='Pedido-repuestos-'+new Date().toISOString().slice(0,10)+'.pdf',file=new File([doc.output('blob')],fn,{type:'application/pdf'});
+        if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Pedido de repuestos'});return;}catch(e){if(e.name==='AbortError')return;}}
+        doc.save(fn);
+      }catch(e){alert('Error PDF: '+e.message);console.error(e);}};
+  }
   document.addEventListener('DOMContentLoaded',()=>{
     const s=$s('#stockSearch');if(s)s.addEventListener('input',e=>{q=e.target.value;limit=60;clearTimeout(qT);qT=setTimeout(render,200);});
     document.querySelectorAll('#stockChips .chip').forEach(c=>c.onclick=()=>{filtro=c.dataset.f;limit=60;render();});
@@ -4456,6 +4535,25 @@ if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
 #view-trabajos .chip.active{background:rgba(255,122,24,.14);border-color:rgba(255,122,24,.45);color:#ffb27a}
 </style>
 <style id="ts-scan-css">
+#stockSheet .skf-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+#stockSheet .skf{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#0b0f16;border:1px solid #2b3445}
+#stockSheet .skf img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}
+#stockSheet .skf-x{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(0,0,0,.7);color:#fff;font-size:12px;cursor:pointer}
+#stockSheet .skf-add{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1.5px dashed #3b4659;color:#8b95a3;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+#view-stock .item.skf-has{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center}
+#view-stock .skf-th{width:52px;height:52px;border-radius:10px;object-fit:cover;border:1px solid #2b3445}
+#skVer{position:fixed;inset:0;z-index:9800;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;padding:16px}
+#skVer img{max-width:100%;max-height:100%;border-radius:12px}
+#stockSheet .cmp-row{display:grid;grid-template-columns:auto 1fr 84px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid #1d2430}
+#stockSheet .cmp-row:first-child{border-top:0}
+#stockSheet .cmp-row input[type=checkbox]{width:20px;height:20px;accent-color:#ff7a18;margin:0}
+#stockSheet .cmp-row b{display:block;font-size:14.5px}
+#stockSheet .cmp-row .cmp-q{text-align:center;font-size:16px;font-weight:800;padding:10px 6px}
+#stockSheet .cmp-row.off{opacity:.45}
+#stockSheet .cmp-b{display:inline-block;margin-top:4px;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:99px}
+#stockSheet .cmp-b.zero{background:rgba(239,68,68,.16);color:#fca5a5}#stockSheet .cmp-b.low{background:rgba(234,179,8,.16);color:#fde68a}
+#stockSheet .cmp-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+#stockSheet .cmp-acts .cmp-pdf{grid-column:1/-1;background:linear-gradient(180deg,#f6821f,#eb5c14);color:#fff;border:0;min-height:50px;font-weight:800}
 #stockSheet .skn-q{margin:-4px 0 14px}
 #stockSheet .skn-opts{display:grid;gap:10px;margin-bottom:12px}
 #stockSheet .skn-opt{display:grid;grid-template-columns:48px 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;width:100%;padding:16px;border-radius:16px;background:#121721;border:1px solid #2b3445;color:#f1f4f9;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -4533,6 +4631,520 @@ function tsScanCode(){
     })();
   });
 }
+</script>
+<style id="ts-recepcion">
+/* ===== Recepción del vehículo ===== */
+#modal .fs-rec{--fc:#38bdf8}
+#recepcionModal .rec-head{background:#121721;border:1px solid #222a37;border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:13.5px;color:#aeb8c5;line-height:1.5}
+#recepcionModal .rec-head b{color:#f1f4f9}
+#recBody{display:grid;gap:14px}
+.rec-sec{background:#121721;border:1px solid #222a37;border-radius:18px;padding:16px}
+.rec-sec h4{margin:0 0 4px;font-size:16px;font-weight:800;color:#f1f4f9}
+.rec-sec .rec-hint{margin:0 0 12px;font-size:12.5px;color:#8b95a3}
+.rec-lbl{display:block;font-size:13px;font-weight:600;color:#aeb8c5;margin:12px 2px 6px}
+.rec-lbl:first-of-type{margin-top:4px}
+.rec-in{width:100%;box-sizing:border-box;background:#0b0f16;border:1px solid #273041;border-radius:12px;color:#e8eef6;font:inherit;font-size:15px;padding:12px 14px;outline:none}
+.rec-in:focus{border-color:#38bdf8}
+.rec-unit{position:relative}.rec-unit span{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#6b7686;font-weight:600;font-size:14px;pointer-events:none}
+.rec-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+.rec-seg button,.rec-chip{min-height:40px;border-radius:11px;border:1px solid #2b3445;background:#1a202c;color:#aeb8c5;font:inherit;font-size:13px;font-weight:700;cursor:pointer;padding:6px 4px;-webkit-tap-highlight-color:transparent}
+.rec-seg button.on[data-v="B"],.rec-seg button.on[data-v="S"]{background:rgba(34,197,94,.18);border-color:#22c55e;color:#4ade80}
+.rec-seg button.on[data-v="R"]{background:rgba(234,179,8,.18);border-color:#eab308;color:#facc15}
+.rec-seg button.on[data-v="M"],.rec-seg button.on[data-v="N"]{background:rgba(239,68,68,.18);border-color:#ef4444;color:#f87171}
+.rec-fuel button.on{background:rgba(56,189,248,.18);border-color:#38bdf8;color:#7dd3fc}
+.rec-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rec-chip{padding:8px 12px}
+.rec-chip.on{background:rgba(239,68,68,.18);border-color:#ef4444;color:#fca5a5}
+.rec-row{display:grid;gap:8px;padding:10px 0;border-top:1px solid #1d2430}
+.rec-row:first-of-type{border-top:0;padding-top:2px}
+.rec-row>span{font-size:14px;font-weight:600;color:#e5e9f0}
+.rec-fotos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rec-foto{position:relative;aspect-ratio:4/3;border-radius:14px;border:1.5px dashed #334055;background:#0b0f16 center/cover no-repeat;color:#8b95a3;font:inherit;font-size:13px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;cursor:pointer;overflow:hidden;padding:0}
+.rec-foto.ok{border:1.5px solid #22c55e;color:#fff}
+.rec-foto.ok::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.75))}
+.rec-foto.ok b{position:absolute;left:10px;bottom:8px;z-index:1;font-size:12.5px}
+.rec-foto.ok svg{display:none}
+.rec-foto.wide{grid-column:1/-1;aspect-ratio:16/7}
+.rec-tipos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.rec-tipos button{min-height:40px;border-radius:11px;border:1px solid #2b3445;background:#1a202c;color:#aeb8c5;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;padding:4px}
+.rec-tipos button i{width:12px;height:12px;border-radius:50%;background:var(--dc);flex:0 0 auto}
+.rec-tipos button.on{border-color:var(--dc);color:#fff;background:color-mix(in srgb,var(--dc) 22%,#1a202c)}
+.rec-car{position:relative;width:100%;cursor:crosshair;touch-action:manipulation}
+.rec-views{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rec-vw{grid-column:1/-1;background:#0b0f16;border:1px solid #222a37;border-radius:14px;padding:8px 8px 10px}
+.rec-vw-frente,.rec-vw-atras{grid-column:auto}
+.rec-vw>span{display:block;font-size:12px;font-weight:700;color:#8b95a3;margin:0 0 4px 2px;letter-spacing:.3px;text-transform:uppercase}
+.rec-veh{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rec-veh button{min-height:40px;border-radius:11px;border:1px solid #2b3445;background:#1a202c;color:#aeb8c5;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;padding:4px;line-height:1.15}
+.rec-veh button.on{border-color:#38bdf8;color:#7dd3fc;background:rgba(56,189,248,.16)}
+@media (max-width:380px){.rec-veh{grid-template-columns:1fr 1fr}}
+.rec-car svg{width:100%;height:100%;display:block}
+.rec-mark{position:absolute;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:var(--dc);color:#0a0d12;font-size:12px;font-weight:900;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);cursor:pointer;padding:0}
+.rec-leg{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin-top:12px;font-size:12.5px;color:#aeb8c5}
+.rec-leg i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--dc);margin-right:5px;vertical-align:-1px}
+.rec-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:18px 0 24px}
+.rec-actions .chk-btn{min-height:52px;border-radius:16px;border:0;font-size:15px;font-weight:700;box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.rec-actions .chk-btn.pri{background:linear-gradient(180deg,#f6821f,#eb5c14);color:#fff}
+.rec-actions .chk-btn.wa{background:linear-gradient(180deg,#22c55e,#16a34a);color:#fff}
+.rec-actions .chk-btn.sec{grid-column:1/-1;background:#1c1e2b;border:1px solid #2b2f39;color:#d7dbe3;box-shadow:none}
+@media (max-width:380px){.rec-actions{grid-template-columns:1fr}.rec-tipos{grid-template-columns:1fr 1fr}}
+</style>
+<script>
+// ===== Recepción del vehículo (tipo concesionario) =====
+const REC_EXT=[['carroceria','Estado general / carrocería'],['pintura','Pintura'],['paragolpes','Paragolpes'],['vidrios','Vidrios y parabrisas'],['espejos','Espejos'],['opt_del','Ópticas delanteras'],['opt_tras','Ópticas traseras'],['cubiertas','Cubiertas'],['bulones','Bulones de rueda'],['embellecedores','Embellecedores / tazas']];
+const REC_INT=[['tapizados','Tapizados'],['alfombras','Alfombras'],['tablero','Tablero y paneles'],['limpieza','Limpieza'],['olores','Olores']];
+const REC_AUX=[['auxilio','Rueda de auxilio'],['criquet','Criquet'],['llave','Llave de rueda'],['antirrobo','Llave antirrobo de bulones']];
+const REC_TEST=[['check','Check engine'],['abs','ABS'],['airbag','Airbag'],['aceite','Presión de aceite'],['bateria','Batería'],['temp','Temperatura'],['frenos','Frenos'],['otro','Otro']];
+const REC_COMB=['Reserva','1/4','1/2','3/4','Lleno'];
+const REC_FOTOS=[['tablero','Tablero (km y combustible)'],['frente','Frente'],['atras','Atrás'],['izq','Lado izquierdo'],['der','Lado derecho']];
+const REC_DANOS={R:['Rayón','#facc15'],G:['Golpe','#fb923c'],A:['Abolladura','#f87171'],X:['Roto / falta','#c084fc']};
+const REC_EST={B:'Bien',R:'Regular',M:'Mal',S:'Sí',N:'No'};
+let recTipo='R';
+
+function recFp(d){ if(!d) return ''; const n=d.length; let s=''; for(let i=1;i<=24;i++) s+=d.charAt(Math.floor(n*i/25)); return n.toString(36)+':'+s; }
+function recFoto(k){ const fp=(tempRecepcion.fotos||{})[k]; if(!fp) return null; return tempFotos.find(f=>typeof f==='string'&&recFp(f)===fp)||null; }
+function recEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function recTouch(){ if(!tempRecepcion.fecha) tempRecepcion.fecha=Date.now(); }
+
+// ===== Dibujos del vehículo: 5 vistas x 4 tipos =====
+const REC_VEH={
+  compacto:{n:'Compacto',x0:40,x1:360,hoodY:90,belt:80,aF:118,bF:168,bR:296,roof:36,aR:348,deck:84,B:122,wr:24,wf:100,wb:298,fw:70,fr:54,fRoof:30,fBelt:80,tw:58},
+  sedan:{n:'Sedán / grande',x0:12,x1:388,hoodY:92,belt:84,aF:132,bF:184,bR:270,roof:42,aR:322,deck:86,B:122,wr:24,wf:80,wb:318,fw:76,fr:56,fRoof:40,fBelt:84,tw:62},
+  suv:{n:'SUV / camioneta',x0:18,x1:382,hoodY:78,belt:72,aF:110,bF:152,bR:352,roof:24,aR:376,deck:72,B:118,wr:28,wf:86,wb:310,fw:80,fr:64,fRoof:18,fBelt:72,tw:66},
+  pickup:{n:'Pick-up',x0:8,x1:392,hoodY:76,belt:72,aF:100,bF:140,bR:226,roof:26,aR:240,deck:74,B:118,wr:28,wf:76,wb:320,fw:82,fr:62,fRoof:22,fBelt:72,tw:68,pick:true}
+};
+const REC_VIEWS=[['izq','Lado izquierdo',400,160],['der','Lado derecho',400,160],['frente','Frente',200,160],['atras','Atrás',200,160],['techo','Techo / vista superior',400,180]];
+
+function recCol(pdf){ return pdf?{st:'#1f2937',bd:'#ffffff',gl:'#dbe3ec',wh:'#374151',hub:'#9ca3af',lt:'#fde68a',tx:'#374151'}:{st:'#94a3b8',bd:'#1e293b',gl:'rgba(56,189,248,.30)',wh:'#0b0f16',hub:'#64748b',lt:'#fde68a',tx:'#8b95a3'}; }
+
+function recSide(p,c){
+  const {x0,x1,hoodY,belt,aF,bF,bR,roof,aR,deck,B,wr,wf,wb}=p;
+  let body=`M${x0},${B} L${x0},${hoodY+10} Q${x0+2},${hoodY} ${x0+18},${hoodY} L${aF},${belt} L${bF},${roof} L${bR},${roof} `;
+  let win;
+  const pil=Math.round((bF+bR)/2+ (p.pick?0:6));
+  if(p.pick){
+    body+=`Q${aR},${roof} ${aR},${roof+10} L${aR},${deck} L${x1},${deck} L${x1},${B} Z`;
+    win=`M${aF+8},${belt-3} L${bF+4},${roof+6} L${aR-8},${roof+6} L${aR-8},${belt-3} Z`;
+  } else {
+    body+=`L${aR},${belt} L${x1-14},${deck} Q${x1},${deck+2} ${x1},${deck+14} L${x1},${B} Z`;
+    win=`M${aF+8},${belt-3} L${bF+4},${roof+6} L${bR-4},${roof+6} L${aR-8},${belt-3} Z`;
+  }
+  const doorEnd=p.pick?aR-4:Math.min(aR-6,wb-wr-8);
+  const wheel=x=>`<circle cx="${x}" cy="${B}" r="${wr+5}" fill="${c.bd}" stroke="${c.st}" stroke-width="2"/><circle cx="${x}" cy="${B}" r="${wr}" fill="${c.wh}"/><circle cx="${x}" cy="${B}" r="${wr*0.5}" fill="none" stroke="${c.hub}" stroke-width="3"/>`;
+  return `<path d="${body}" fill="${c.bd}" stroke="${c.st}" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="${win}" fill="${c.gl}" stroke="${c.st}" stroke-width="2"/>
+  <line x1="${pil}" y1="${roof+6}" x2="${pil}" y2="${B-10}" stroke="${c.st}" stroke-width="2"/>
+  <line x1="${aF-6}" y1="${belt+2}" x2="${aF-6}" y2="${B-10}" stroke="${c.st}" stroke-width="1.5"/>
+  <line x1="${doorEnd}" y1="${belt+2}" x2="${doorEnd}" y2="${B-10}" stroke="${c.st}" stroke-width="1.5"/>
+  <line x1="${x0+4}" y1="${belt+18}" x2="${x1-4}" y2="${belt+18}" stroke="${c.st}" stroke-width="1" opacity=".6"/>
+  <rect x="${pil-26}" y="${belt+8}" width="12" height="4" rx="2" fill="${c.st}"/><rect x="${doorEnd-22}" y="${belt+8}" width="12" height="4" rx="2" fill="${c.st}"/>
+  <path d="M${aF+4},${belt-2} l10,-2 l2,8 l-10,2z" fill="${c.st}"/>
+  <path d="M${x0+2},${hoodY+6} q8,-4 18,-2 l-2,8 q-10,0 -16,-1z" fill="${c.lt}" stroke="${c.st}" stroke-width="1"/>
+  <rect x="${x1-7}" y="${(p.pick?deck:deck)+6}" width="6" height="12" rx="2" fill="#ef4444"/>
+  ${p.pick?`<line x1="${aR+8}" y1="${deck+6}" x2="${x1-8}" y2="${deck+6}" stroke="${c.st}" stroke-width="1.5"/>`:''}
+  ${wheel(wf)}${wheel(wb)}`;
+}
+
+function recFront(p,c,rear){
+  const cx=100,hw=p.fw,rh=p.fr,yr=p.fRoof,yb=p.fBelt,B=134;
+  const body=`M${cx-hw},${B} L${cx-hw},${yb+12} Q${cx-hw},${yb} ${cx-hw+10},${yb-4} L${cx-rh},${yr+8} Q${cx-rh+3},${yr} ${cx-rh+12},${yr} L${cx+rh-12},${yr} Q${cx+rh-3},${yr} ${cx+rh},${yr+8} L${cx+hw-10},${yb-4} Q${cx+hw},${yb} ${cx+hw},${yb+12} L${cx+hw},${B} Z`;
+  const win=`M${cx-rh+6},${yr+8} L${cx+rh-6},${yr+8} L${cx+hw-16},${yb-6} L${cx-hw+16},${yb-6} Z`;
+  const tire=`<rect x="${cx-hw+6}" y="${B-2}" width="22" height="20" rx="4" fill="${c.wh}"/><rect x="${cx+hw-28}" y="${B-2}" width="22" height="20" rx="4" fill="${c.wh}"/>`;
+  const mir=rear?'':`<rect x="${cx-hw-14}" y="${yb-10}" width="14" height="10" rx="3" fill="${c.bd}" stroke="${c.st}" stroke-width="2"/><rect x="${cx+hw}" y="${yb-10}" width="14" height="10" rx="3" fill="${c.bd}" stroke="${c.st}" stroke-width="2"/>`;
+  const lights=rear
+    ?`<rect x="${cx-hw+6}" y="${yb+8}" width="24" height="14" rx="3" fill="#ef4444"/><rect x="${cx+hw-30}" y="${yb+8}" width="24" height="14" rx="3" fill="#ef4444"/><rect x="${cx-20}" y="${yb+28}" width="40" height="12" rx="2" fill="none" stroke="${c.st}" stroke-width="1.5"/>`
+    :`<rect x="${cx-hw+6}" y="${yb+8}" width="26" height="12" rx="4" fill="${c.lt}" stroke="${c.st}" stroke-width="1"/><rect x="${cx+hw-32}" y="${yb+8}" width="26" height="12" rx="4" fill="${c.lt}" stroke="${c.st}" stroke-width="1"/><rect x="${cx-26}" y="${yb+10}" width="52" height="16" rx="4" fill="none" stroke="${c.st}" stroke-width="1.5"/><line x1="${cx-22}" y1="${yb+18}" x2="${cx+22}" y2="${yb+18}" stroke="${c.st}" stroke-width="1"/>`;
+  return `${tire}${mir}<path d="${body}" fill="${c.bd}" stroke="${c.st}" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="${win}" fill="${c.gl}" stroke="${c.st}" stroke-width="2"/>
+  <line x1="${cx-hw+4}" y1="${B-14}" x2="${cx+hw-4}" y2="${B-14}" stroke="${c.st}" stroke-width="1.5"/>${lights}`;
+}
+
+function recTop(p,c){
+  const {x0,x1,aF,bF,bR,aR}=p, cy=90, hw=p.tw;
+  const r=p.pick?14:30;
+  let s=`<g fill="${c.wh}"><rect x="${p.wf-20}" y="${cy-hw-7}" width="40" height="10" rx="3"/><rect x="${p.wf-20}" y="${cy+hw-3}" width="40" height="10" rx="3"/><rect x="${p.wb-20}" y="${cy-hw-7}" width="40" height="10" rx="3"/><rect x="${p.wb-20}" y="${cy+hw-3}" width="40" height="10" rx="3"/></g>`;
+  s+=`<g fill="${c.bd}" stroke="${c.st}" stroke-width="2"><rect x="${aF+4}" y="${cy-hw-12}" width="12" height="14" rx="3"/><rect x="${aF+4}" y="${cy+hw-2}" width="12" height="14" rx="3"/></g>`;
+  s+=`<rect x="${x0}" y="${cy-hw}" width="${x1-x0}" height="${hw*2}" rx="${r}" fill="${c.bd}" stroke="${c.st}" stroke-width="2.5"/>`;
+  s+=`<path d="M${aF},${cy-hw+8} L${bF},${cy-hw+14} L${bF},${cy+hw-14} L${aF},${cy+hw-8} Z" fill="${c.gl}" stroke="${c.st}" stroke-width="2"/>`;
+  s+=`<rect x="${bF}" y="${cy-hw+14}" width="${bR-bF}" height="${hw*2-28}" rx="8" fill="none" stroke="${c.st}" stroke-width="2"/>`;
+  if(p.pick){
+    s+=`<rect x="${aR+6}" y="${cy-hw+8}" width="${x1-aR-16}" height="${hw*2-16}" rx="4" fill="none" stroke="${c.st}" stroke-width="2"/><line x1="${aR}" y1="${cy-hw}" x2="${aR}" y2="${cy+hw}" stroke="${c.st}" stroke-width="2"/>`;
+  } else {
+    s+=`<path d="M${bR},${cy-hw+14} L${aR},${cy-hw+10} L${aR},${cy+hw-10} L${bR},${cy+hw-14} Z" fill="${c.gl}" stroke="${c.st}" stroke-width="2"/>`;
+  }
+  s+=`<path d="M${x0+26},${cy-hw+16} Q${(x0+aF)/2},${cy} ${x0+26},${cy+hw-16}" fill="none" stroke="${c.st}" stroke-width="1.2"/>`;
+  s+=`<rect x="${x0+2}" y="${cy-hw+8}" width="8" height="18" rx="3" fill="${c.lt}"/><rect x="${x0+2}" y="${cy+hw-26}" width="8" height="18" rx="3" fill="${c.lt}"/>`;
+  s+=`<rect x="${x1-8}" y="${cy-hw+8}" width="6" height="18" rx="2" fill="#ef4444"/><rect x="${x1-8}" y="${cy+hw-26}" width="6" height="18" rx="2" fill="#ef4444"/>`;
+  return s;
+}
+
+function recViewInner(view,tipo,pdf){
+  const p=REC_VEH[tipo]||REC_VEH.sedan, c=recCol(pdf);
+  if(view==='izq') return recSide(p,c);
+  if(view==='der') return `<g transform="translate(400,0) scale(-1,1)">${recSide(p,c)}</g>`;
+  if(view==='frente') return recFront(p,c,false);
+  if(view==='atras') return recFront(p,c,true);
+  return recTop(p,c);
+}
+function recMarksSVG(marcas,view,w,h){
+  return (marcas||[]).filter(m=>(m.v||'techo')===view).map(k=>{ const d=REC_DANOS[k.t]||REC_DANOS.R; const x=k.x*w/100, y=k.y*h/100;
+    return `<circle cx="${x}" cy="${y}" r="9" fill="${d[1]}" stroke="#111" stroke-width="1.5"/><text x="${x}" y="${y+4}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" font-weight="700" fill="#111">${k.t}</text>`; }).join('');
+}
+// Lámina completa para el PDF (400 x 720)
+function recSheetSVG(marcas,tipo){
+  const lab=(t,x,y)=>`<text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-size="12" font-weight="700" fill="#374151">${t}</text>`;
+  const g=(view,x,y,w,h,t)=>`${lab(t,x+4,y+12)}<g transform="translate(${x},${y+16})">${recViewInner(view,tipo,true)}${recMarksSVG(marcas,view,w,h)}</g>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 728" width="400" height="728"><rect width="400" height="728" fill="#fff"/>
+  ${g('izq',0,0,400,160,'LADO IZQUIERDO')}${g('der',0,180,400,160,'LADO DERECHO')}${g('frente',0,360,200,160,'FRENTE')}${g('atras',200,360,200,160,'ATRÁS')}${g('techo',0,540,400,180,'TECHO / VISTA SUPERIOR')}</svg>`;
+}
+
+function recRow(g,k,label,vals){
+  const cur=((tempRecepcion[g]||{})[k]||{});
+  const v=typeof cur==='string'?cur:(cur.v||''); const o=typeof cur==='string'?'':(cur.o||'');
+  const showObs=(v==='R'||v==='M'||v==='N'||o);
+  return `<div class="rec-row"><span>${label}</span><div class="rec-seg" data-g="${g}" data-k="${k}">${vals.map(x=>`<button type="button" data-v="${x}" class="${v===x?'on':''}">${REC_EST[x]}</button>`).join('')}</div>${showObs?`<input class="rec-in rec-obs" data-g="${g}" data-k="${k}" placeholder="Detalle (opcional)" value="${recEsc(o)}">`:''}</div>`;
+}
+
+function renderRecepcion(){
+  const r=tempRecepcion, body=document.getElementById('recBody'); if(!body) return;
+  const camIc='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+  const tile=(k,l,wide)=>{ const f=recFoto(k); const pend=!f&&(r.fotos||{})[k];
+    return `<button type="button" class="rec-foto ${f?'ok':''} ${wide?'wide':''}" data-foto="${k}" ${f?`style="background-image:url('${f}')"`:''}>${camIc}<b>${l}${pend?' (cargando…)':''}</b></button>`; };
+  (r.marcas||[]).forEach(m=>{ if(!m.v){ const ox=m.x; m.x=m.y; m.y=100-ox; m.v='techo'; } });
+  const marcas=r.marcas||[];
+  const tipoV=REC_VEH[r.tipoVeh]?r.tipoVeh:'sedan';
+  const cuenta=Object.keys(REC_DANOS).map(t=>[t,marcas.filter(m=>m.t===t).length]);
+  body.innerHTML=`
+  <div class="rec-sec"><h4>Tablero</h4><p class="rec-hint">Kilometraje, combustible y testigos encendidos al ingresar.</p>
+    <label class="rec-lbl" for="recKm">Kilometraje</label>
+    <div class="rec-unit"><input class="rec-in" id="recKm" inputmode="numeric" placeholder="87500" value="${recEsc(r.km||document.getElementById('vehKm')?.value||'')}"><span>km</span></div>
+    <label class="rec-lbl">Nivel de combustible</label>
+    <div class="rec-seg rec-fuel" data-g="comb">${REC_COMB.map(c=>`<button type="button" data-v="${c}" class="${r.comb===c?'on':''}">${c}</button>`).join('')}</div>
+    <label class="rec-lbl">Testigos encendidos <small style="font-weight:500;color:#6b7686">(tocá los que estén prendidos)</small></label>
+    <div class="rec-chips" data-g="test">${REC_TEST.map(([k,l])=>`<button type="button" class="rec-chip ${(r.testigos||[]).includes(k)?'on':''}" data-v="${k}">${l}</button>`).join('')}</div>
+    <label class="rec-lbl">Foto del tablero</label>
+    <div class="rec-fotos">${tile('tablero','Tablero (km y combustible)',true)}</div>
+  </div>
+  <div class="rec-sec"><h4>Fotos de los 4 lados</h4><p class="rec-hint">Quedan guardadas también en las fotos del trabajo.</p>
+    <div class="rec-fotos">${tile('frente','Frente')}${tile('atras','Atrás')}${tile('izq','Lado izquierdo')}${tile('der','Lado derecho')}</div>
+  </div>
+  <div class="rec-sec"><h4>Daños en la carrocería</h4><p class="rec-hint">Elegí el tipo de vehículo y de daño, y tocá la vista donde está. Tocá una marca para borrarla.</p>
+    <label class="rec-lbl">Tipo de vehículo</label>
+    <div class="rec-veh">${Object.entries(REC_VEH).map(([k,v])=>`<button type="button" data-veh="${k}" class="${tipoV===k?'on':''}">${v.n}</button>`).join('')}</div>
+    <label class="rec-lbl">Tipo de daño</label>
+    <div class="rec-tipos">${Object.entries(REC_DANOS).map(([t,[l,c]])=>`<button type="button" data-tipo="${t}" class="${recTipo===t?'on':''}" style="--dc:${c}"><i></i>${l}</button>`).join('')}</div>
+    <div class="rec-views">${REC_VIEWS.map(([vw,l,w,h])=>`<div class="rec-vw rec-vw-${vw}"><span>${l}</span><div class="rec-car" data-view="${vw}" style="aspect-ratio:${w}/${h}"><svg viewBox="0 0 ${w} ${h}">${recViewInner(vw,tipoV,false)}</svg>${marcas.map((m,i)=>(m.v||'techo')!==vw?'':`<button type="button" class="rec-mark" data-i="${i}" style="left:${m.x}%;top:${m.y}%;--dc:${(REC_DANOS[m.t]||REC_DANOS.R)[1]}" aria-label="Borrar ${(REC_DANOS[m.t]||REC_DANOS.R)[0]}">${m.t}</button>`).join('')}</div></div>`).join('')}</div>
+    <div class="rec-leg">${cuenta.map(([t,n])=>`<span style="--dc:${REC_DANOS[t][1]}"><i></i>${REC_DANOS[t][0]}: ${n}</span>`).join('')}</div>
+  </div>
+  <div class="rec-sec"><h4>Exterior</h4><p class="rec-hint">Si algo está Regular o Mal, anotá el detalle.</p>${REC_EXT.map(([k,l])=>recRow('ext',k,l,['B','R','M'])).join('')}</div>
+  <div class="rec-sec"><h4>Auxilio y herramientas</h4>${REC_AUX.map(([k,l])=>recRow('aux',k,l,['S','N'])).join('')}</div>
+  <div class="rec-sec"><h4>Interior</h4>${REC_INT.map(([k,l])=>recRow('int',k,l,['B','R','M'])).join('')}</div>
+  <div class="rec-sec"><h4>Observaciones</h4><textarea class="rec-in" id="recObs" rows="4" placeholder="Otros detalles que el cliente o el taller quieran dejar asentados…">${recEsc(r.obs||'')}</textarea></div>`;
+}
+
+function updateRecResumen(){
+  const el=document.getElementById('recResumen'); if(!el) return;
+  const r=tempRecepcion||{};
+  const nf=Object.keys(r.fotos||{}).length, nm=(r.marcas||[]).length, nt=(r.testigos||[]).length;
+  const algo=r.comb||nf||nm||nt||Object.keys(r.ext||{}).length||Object.keys(r.int||{}).length||Object.keys(r.aux||{}).length||r.obs;
+  if(!algo){ el.textContent='Sin completar'; return; }
+  const p=[]; if(r.comb) p.push('Combustible '+r.comb); p.push(nf+'/5 fotos'); p.push(nm+(nm===1?' daño marcado':' daños marcados'));
+  if(nt) p.push('⚠ '+nt+(nt===1?' testigo encendido':' testigos encendidos'));
+  el.textContent=p.join(' · ');
+}
+
+function openRecepcion(){
+  const g=id=>document.getElementById(id)?.value||'';
+  document.getElementById('recHeaderInfo').innerHTML=`<b>Patente:</b> ${recEsc(g('vehPatente').toUpperCase()||'-')} &nbsp; <b>Cliente:</b> ${recEsc(g('cliNombre')||'-')}<br><b>Vehículo:</b> ${recEsc((g('vehMarca')+' '+g('vehModelo')).trim()||'-')}`;
+  renderRecepcion();
+  document.getElementById('recepcionModal').classList.add('open');
+  const sb=document.querySelector('#recepcionModal .sheet-body'); if(sb) sb.scrollTop=0;
+}
+function closeRecepcion(){ document.getElementById('recepcionModal').classList.remove('open'); updateRecResumen(); }
+
+async function recTomarFoto(k){
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='image/*'; inp.setAttribute('capture','environment');
+  inp.onchange=async()=>{
+    const f=inp.files&&inp.files[0]; if(!f) return;
+    const prev=recFoto(k);
+    if(!prev&&tempFotos.length>=300){ alert('Máximo 300 fotos por trabajo'); return; }
+    try{
+      const data=await comprimirImagen(f);
+      if(prev){ const i=tempFotos.indexOf(prev); if(i>=0) tempFotos.splice(i,1); }
+      tempFotos.push(data);
+      tempRecepcion.fotos=Object.assign({},tempRecepcion.fotos||{},{[k]:recFp(data)}); recTouch();
+      try{ renderFotos(); }catch(e){}
+      renderRecepcion();
+    }catch(e){ alert('No se pudo cargar la foto: '+(e.message||e)); }
+  };
+  inp.click();
+}
+
+document.addEventListener('click',e=>{
+  const body=e.target.closest&&e.target.closest('#recBody'); if(!body) return;
+  const r=tempRecepcion;
+  const foto=e.target.closest('[data-foto]'); if(foto){ recTomarFoto(foto.dataset.foto); return; }
+  const tipo=e.target.closest('[data-tipo]'); if(tipo){ recTipo=tipo.dataset.tipo; renderRecepcion(); return; }
+  const mark=e.target.closest('.rec-mark'); if(mark){ r.marcas.splice(+mark.dataset.i,1); renderRecepcion(); return; }
+  const veh=e.target.closest('[data-veh]'); if(veh){ r.tipoVeh=veh.dataset.veh; recTouch(); renderRecepcion(); return; }
+  const car=e.target.closest('.rec-car');
+  if(car){ const b=car.getBoundingClientRect(); const x=(e.clientX-b.left)/b.width*100, y=(e.clientY-b.top)/b.height*100;
+    if(x<0||x>100||y<0||y>100) return;
+    r.marcas=r.marcas||[]; r.marcas.push({v:car.dataset.view,x:Math.round(x*10)/10,y:Math.round(y*10)/10,t:recTipo}); recTouch(); renderRecepcion(); return; }
+  const btn=e.target.closest('button[data-v]'); if(!btn) return;
+  const grp=btn.parentElement, g=grp.dataset.g, v=btn.dataset.v;
+  if(g==='comb'){ r.comb=r.comb===v?'':v; }
+  else if(g==='test'){ const a=new Set(r.testigos||[]); a.has(v)?a.delete(v):a.add(v); r.testigos=[...a]; }
+  else if(g==='ext'||g==='int'||g==='aux'){ const k=grp.dataset.k; r[g]=r[g]||{}; const cur=r[g][k]||{}; if(cur.v===v) delete r[g][k]; else r[g][k]={v,o:cur.o||''}; }
+  else return;
+  recTouch(); renderRecepcion();
+});
+document.addEventListener('input',e=>{
+  const t=e.target; if(!t.closest||!t.closest('#recBody')) return;
+  const r=tempRecepcion;
+  if(t.id==='recKm'){ r.km=t.value.replace(/\D/g,''); const vk=document.getElementById('vehKm'); if(vk) vk.value=r.km; }
+  else if(t.id==='recObs'){ r.obs=t.value; }
+  else if(t.classList.contains('rec-obs')){ const g=t.dataset.g,k=t.dataset.k; r[g]=r[g]||{}; r[g][k]=Object.assign({v:''},r[g][k]||{},{o:t.value}); }
+  recTouch();
+});
+
+function recSvgPng(marcas,tipo){
+  return new Promise(res=>{
+    const img=new Image();
+    img.onload=()=>{ try{ const c=document.createElement('canvas'); c.width=800; c.height=1456; const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,800,1456); x.drawImage(img,0,0,800,1456); res(c.toDataURL('image/png')); }catch(e){ res(null); } };
+    img.onerror=()=>res(null);
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(recSheetSVG(marcas,tipo));
+  });
+}
+
+async function crearPDFRecepcion(){
+  try{
+    if(!window.jspdf){ alert('PDF no disponible'); return; }
+    const r=tempRecepcion||{};
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({unit:'pt',format:'a4'});
+    const taller = JSON.parse(localStorage.getItem('tallersync_taller')||'{}');
+    const get = id => (document.getElementById(id)?.value||'');
+    const M=40, W=515, bottom=790;
+    let y;
+    // Encabezado
+    doc.setFillColor(190,0,0); doc.rect(0,0,595,60,'F');
+    doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(20);
+    let logoX=M; const logo=localStorage.getItem('tallersync_logo')||taller.logo;
+    if(logo){ try{ doc.addImage(logo,'PNG',M,5,85,50); logoX=M+95; }catch(e){} }
+    fitTallerName(doc,(taller.nombre||'TALLER').toUpperCase(),logoX,38,260,20);
+    doc.setFontSize(9); doc.setFont('helvetica','normal');
+    const fecha=new Date(r.fecha||Date.now());
+    doc.text('Recepción del vehículo',410,22);
+    doc.text('Fecha: '+fecha.toLocaleDateString('es-AR')+' '+fecha.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}),410,35);
+    if(taller.direccion) doc.text(String(taller.direccion),410,48);
+    if(taller.telefono) doc.text('Tel '+taller.telefono,410,58);
+    y=80; doc.setTextColor(0);
+    doc.setDrawColor(220); doc.setLineWidth(0.8); doc.roundedRect(M,y,W,65,5,5);
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(190,0,0); doc.text('DATOS DEL CLIENTE Y VEHICULO',M+10,y+16);
+    doc.setTextColor(0); doc.setFont('helvetica','normal');
+    doc.text('Cliente: '+get('cliNombre'),M+10,y+33); doc.text('Telefono: '+get('cliTel'),M+10,y+50);
+    doc.text('Vehiculo: '+get('vehMarca')+' '+get('vehModelo')+' '+get('vehAnio'),M+260,y+33);
+    doc.text('Patente: '+get('vehPatente').toUpperCase()+'   KM: '+(r.km||get('vehKm')||'-'),M+260,y+50);
+    y+=80;
+    const ensure=h=>{ if(y+h>bottom){ doc.addPage(); y=48; } };
+    const titulo=t=>{ ensure(40); doc.setFillColor(190,0,0); doc.rect(M,y,W,18,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.text(t,M+8,y+12.5); doc.setTextColor(0); y+=32; };
+    const color=v=>v==='B'||v==='S'?[22,163,74]:v==='R'?[202,138,4]:v==='M'||v==='N'?[220,38,38]:[120,120,120];
+    const tabla=(lista,g)=>{
+      doc.setFontSize(9.5);
+      lista.forEach(([k,l],i)=>{
+        const it=(r[g]||{})[k]||{}; const v=it.v||''; const det=doc.splitTextToSize(String(it.o||''),W-250);
+        const h=Math.max(16,det.length*11+5); ensure(h);
+        if(i%2===0){ doc.setFillColor(246,246,246); doc.rect(M,y-11,W,h,'F'); }
+        doc.setFont('helvetica','normal'); doc.setTextColor(0); doc.text(l,M+8,y);
+        doc.setFont('helvetica','bold'); doc.setTextColor(...color(v)); doc.text(v?REC_EST[v]:'Sin revisar',M+175,y);
+        doc.setFont('helvetica','normal'); doc.setTextColor(60); if(det.length) doc.text(det,M+245,y);
+        y+=h;
+      });
+      doc.setTextColor(0); y+=8;
+    };
+    // Tablero
+    titulo('TABLERO');
+    doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.text('Combustible:',M+8,y); doc.setFont('helvetica','normal'); doc.text(r.comb||'-',M+80,y);
+    doc.setFont('helvetica','bold'); doc.text('Kilometraje:',M+200,y); doc.setFont('helvetica','normal'); doc.text((r.km||get('vehKm')||'-')+' km',M+270,y); y+=16;
+    const test=(r.testigos||[]).map(k=>(REC_TEST.find(x=>x[0]===k)||[k,k])[1]);
+    doc.setFont('helvetica','bold'); doc.text('Testigos encendidos:',M+8,y); doc.setFont('helvetica','normal');
+    if(test.length) doc.setTextColor(220,38,38);
+    const tl=doc.splitTextToSize(test.length?test.join(', '):'Ninguno',W-130); doc.text(tl,M+120,y); doc.setTextColor(0); y+=tl.length*12+12;
+    // Daños
+    titulo('DAÑOS EN LA CARROCERIA');
+    ensure(395);
+    const tipoV=REC_VEH[r.tipoVeh]?r.tipoVeh:'sedan';
+    const png=await recSvgPng(r.marcas||[],tipoV);
+    if(png) doc.addImage(png,'PNG',M,y,200,364);
+    doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.text('Vehículo: '+REC_VEH[tipoV].n,M+230,y+12); doc.setFont('helvetica','normal');
+    let ly=y+40; doc.setFontSize(10);
+    Object.entries(REC_DANOS).forEach(([t,[l,c]])=>{
+      const n=(r.marcas||[]).filter(m=>m.t===t).length;
+      const rgb=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
+      doc.setFillColor(...rgb); doc.circle(M+235,ly-3.5,6,'F'); doc.setFont('helvetica','bold'); doc.setTextColor(0); doc.setFontSize(7.5); doc.text(t,M+235,ly-1,{align:'center'});
+      doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.text(l+' ('+t+'): '+n,M+248,ly); ly+=20;
+    });
+    if(!(r.marcas||[]).length){ doc.setTextColor(100); doc.text('Sin daños marcados.',M+230,ly+6); doc.setTextColor(0); }
+    y+=374;
+    titulo('EXTERIOR'); tabla(REC_EXT,'ext');
+    titulo('AUXILIO Y HERRAMIENTAS'); tabla(REC_AUX,'aux');
+    titulo('INTERIOR'); tabla(REC_INT,'int');
+    if(r.obs){ titulo('OBSERVACIONES'); doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.splitTextToSize(r.obs,W-16).forEach(l=>{ ensure(14); doc.text(l,M+8,y); y+=13; }); y+=8; }
+    // Fotos
+    const fotos=REC_FOTOS.map(([k,l])=>[l,recFoto(k)]).filter(x=>x[1]);
+    if(fotos.length){
+      titulo('FOTOS DEL VEHICULO');
+      const fw=(W-12)/2, fh=fw*0.75;
+      for(let i=0;i<fotos.length;i++){
+        const col=i%2; if(col===0) ensure(fh+22);
+        const x=M+col*(fw+12);
+        try{ const p=doc.getImageProperties(fotos[i][1]); const s=Math.min(fw/p.width,fh/p.height); const w=p.width*s,h=p.height*s;
+          doc.addImage(fotos[i][1],'JPEG',x+(fw-w)/2,y+(fh-h)/2,w,h); }catch(e){}
+        doc.setFontSize(9); doc.setFont('helvetica','bold'); doc.text(fotos[i][0],x,y+fh+12);
+        if(col===1||i===fotos.length-1) y+=fh+24;
+      }
+    }
+    // Conformidad y firmas
+    ensure(90);
+    doc.setFontSize(8.5); doc.setFont('helvetica','normal'); doc.setTextColor(80);
+    const conf=doc.splitTextToSize('El cliente declara conocer y aceptar el estado del vehículo descripto en esta recepción al momento de dejarlo en el taller.',W);
+    doc.text(conf,M,y+4); doc.setTextColor(0);
+    const fy=y+60;
+    doc.setDrawColor(150); doc.line(M+40,fy,M+200,fy); doc.line(M+335,fy,M+495,fy);
+    doc.setFontSize(9); doc.text('Firma Cliente',M+120,fy+14,{align:'center'}); doc.text('Firma Taller',M+415,fy+14,{align:'center'});
+
+    const pat=get('vehPatente').toUpperCase()||'vehiculo';
+    const filename='Recepcion-'+pat+'.pdf';
+    const file=new File([doc.output('blob')],filename,{type:'application/pdf'});
+    const texto=`Hola${get('cliNombre')?' '+get('cliNombre').split(' ')[0]:''}, te enviamos la recepción de tu vehículo ${pat} con el estado en que ingresó a ${taller.nombre||'nuestro taller'}.`;
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:'Recepción '+pat,text:texto}); return; }catch(e){ if(e.name==='AbortError') return; }
+    }
+    doc.save(filename);
+    let tel=get('cliTel').replace(/\D/g,''); if(tel){ tel=tel.replace(/^0/,''); if(!tel.startsWith('54')) tel='549'+tel.replace(/^15/,''); }
+    alert('Se descargó el PDF. Adjuntalo en el chat de WhatsApp que se abre.');
+    window.open('https://wa.me/'+(tel||'')+'?text='+encodeURIComponent(texto),'_blank');
+  }catch(e){ alert('Error PDF: '+e.message); console.error(e); }
+}
+
+(function(){
+  const on=(id,fn)=>{ const el=document.getElementById(id); if(el) el.onclick=fn; };
+  on('btnOpenRecepcion',openRecepcion);
+  on('btnCerrarRec',closeRecepcion);
+  on('btnRecVolver',closeRecepcion);
+  on('btnRecPDF',crearPDFRecepcion);
+  on('btnRecGuardar',async()=>{ closeRecepcion(); try{ await saveForm(); }catch(e){ console.error(e); } });
+})();
+</script>
+<style id="ts-owner">
+#modal .own-hist:empty{display:none}
+#modal .own-hist{margin:2px 0 12px;padding:12px 14px;border-radius:14px;background:#0b0f16;border:1px solid #222a37;font-size:13px;color:#aeb8c5;line-height:1.45}
+#modal .own-hist b{color:#e5e9f0}
+#modal .own-hist .own-line{display:flex;gap:10px;align-items:flex-start;padding:4px 0}
+#modal .own-hist .own-dot{flex:0 0 10px;height:10px;border-radius:50%;margin-top:5px;background:#475569}
+#modal .own-hist .own-line.act .own-dot{background:#22c55e}
+#modal .own-hist .own-pend{margin-top:8px;padding:8px 10px;border-radius:10px;background:rgba(250,204,21,.12);color:#fde68a;font-weight:600}
+#modal .own-btn{background:#1c2230!important;border:1px solid #2b3445!important;color:#93c5fd!important;margin-bottom:12px}
+#modal .own-panel{border:1px solid rgba(96,165,250,.45);background:#0f1522;border-radius:16px;padding:14px;margin-bottom:12px}
+#modal .own-panel h5{margin:0 0 8px;font-size:14px;font-weight:800;color:#f1f4f9;text-transform:none;letter-spacing:0}
+#modal .own-prev{background:#0b0f16;border:1px solid #222a37;border-radius:12px;padding:12px;margin-bottom:14px;font-size:13px;color:#aeb8c5}
+#modal .own-prev ul{margin:8px 0 0;padding:0;list-style:none;max-height:180px;overflow:auto}
+#modal .own-prev li{padding:6px 0;border-top:1px solid #1d2430}
+#modal .own-prev li:first-child{border-top:0}
+#modal .own-prev li span{color:#6b7686}
+#modal .own-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+#modal .own-acts .own-ok{background:linear-gradient(180deg,#3b82f6,#2563eb)!important;color:#fff!important;border:0!important}
+#modal .own-acts .own-no{background:#1c2230!important;border:1px solid #2b3445!important;color:#cfd6e0!important}
+</style>
+<script>
+// ===== Cambio de dueño con historial =====
+function ownFmt(d){ if(!d) return '-'; const m=String(d).match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[3]}/${m[2]}/${m[1]}`:String(d); }
+function ownEsc(v){ return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function ownFecha(t){ return (t.trabajo&&(t.trabajo.fechaEntrega||t.trabajo.fechaIngreso))||''; }
+// Agrupa los trabajos de la patente por dueño, en orden de fecha
+function ownPeriodos(pat){
+  if(!pat) return [];
+  const ts=db.trabajos.filter(t=>(t.vehiculo&&t.vehiculo.patente)===pat)
+    .sort((a,b)=>((a.trabajo||{}).fechaIngreso||'').localeCompare((b.trabajo||{}).fechaIngreso||'')||(a.createdAt||0)-(b.createdAt||0));
+  const per=[];
+  ts.forEach(t=>{ const g=ownerGroup(t); let p=per.length&&per[per.length-1].g===g?per[per.length-1]:null;
+    if(!p){ p={g,trabajos:[],desde:t.ownerChangedAt||(t.trabajo||{}).fechaIngreso||''}; per.push(p); }
+    p.trabajos.push(t); p.cliente=t.cliente||{}; const f=ownFecha(t); if(f&&(!p.hasta||f>p.hasta)) p.hasta=f; });
+  return per;
+}
+function ownRefresh(){
+  const box=document.getElementById('ownHist'); if(!box) return;
+  const pat=(document.getElementById('vehPatente')?.value||'').trim().toUpperCase();
+  const per=ownPeriodos(pat);
+  let h='';
+  if(per.length>1){
+    h=per.map((p,i)=>{ const act=i===per.length-1; const n=p.trabajos.length;
+      return `<div class="own-line ${act?'act':''}"><span class="own-dot"></span><span><b>${ownEsc(p.cliente.nombre||'Sin nombre')}</b> ${act?'(dueño actual) desde '+ownFmt(p.desde):'hasta '+ownFmt(p.hasta)} · ${n} ${n===1?'trabajo':'trabajos'}</span></div>`; }).join('');
+    h='<div style="font-weight:700;color:#e5e9f0;margin-bottom:4px">Historial de dueños de '+ownEsc(pat)+'</div>'+h;
+  }
+  if(document.getElementById('ownerChange')?.checked){
+    h+=`<div class="own-pend">Cambio de dueño pendiente desde el ${ownFmt(document.getElementById('ownerChangeDate').value)}. Se registra al tocar Guardar.</div>`;
+  }
+  box.innerHTML=h;
+}
+function ownOpen(){
+  const panel=document.getElementById('ownPanel');
+  if(!panel.hidden){ panel.hidden=true; return; }
+  const g=id=>(document.getElementById(id)?.value||'').trim();
+  const pat=g('vehPatente').toUpperCase();
+  if(!pat){ alert('Primero cargá la patente del vehículo (sección Vehículo).'); document.getElementById('vehPatente')?.focus(); return; }
+  const per=ownPeriodos(pat);
+  const editing=state.editingId?db.trabajos.find(t=>t.id===state.editingId):null;
+  // dueño actual: último período registrado; si no hay trabajos guardados, lo que está cargado en el formulario
+  const ult=per[per.length-1];
+  const cli=ult?ult.cliente:{nombre:g('cliNombre'),telefono:g('cliTel'),dni:g('cliDni')};
+  const lista=ult?ult.trabajos.slice().reverse():[];
+  const hoy=new Date(); const hoyS=hoy.getFullYear()+'-'+String(hoy.getMonth()+1).padStart(2,'0')+'-'+String(hoy.getDate()).padStart(2,'0');
+  panel.innerHTML=`
+    <h5>Dueño anterior</h5>
+    <div class="own-prev"><b style="color:#e5e9f0">${ownEsc(cli.nombre||'Sin nombre')}</b>${cli.telefono?' · '+ownEsc(cli.telefono):''}${cli.dni?' · DNI/CUIT '+ownEsc(cli.dni):''}
+      ${lista.length?`<div style="margin-top:6px">Hasta el <b style="color:#fde68a">${ownFmt(ult.hasta)}</b> hizo ${lista.length} ${lista.length===1?'trabajo':'trabajos'} en el taller:</div>
+      <ul>${lista.map(t=>`<li>${ownFmt((t.trabajo||{}).fechaIngreso)} <span>·</span> ${ownEsc(((t.trabajo||{}).solicitado||(t.trabajo||{}).realizados||'Sin detalle').slice(0,70))}</li>`).join('')}</ul>`:'<div style="margin-top:6px">Sin trabajos guardados todavía.</div>'}
+      <div style="margin-top:8px;color:#6b7686">Estos trabajos quedan a su nombre y no se modifican.</div>
+    </div>
+    <h5>Nuevo dueño</h5>
+    <div class="field"><label>Nombre y apellido</label><input class="input" id="ownNombre" placeholder="Ej: María Gómez" autocapitalize="words"></div>
+    <div class="grid2">
+      <div class="field"><label>Teléfono</label><input class="input" id="ownTel" inputmode="tel" placeholder="11 5555 1234"></div>
+      <div class="field"><label>DNI / CUIT</label><input class="input" id="ownDni" placeholder="20-12345678-9"></div>
+    </div>
+    <div class="field"><label>Fecha del cambio de dueño</label><input type="date" class="input" id="ownFecha" value="${hoyS}" ${ult&&ult.hasta?`min="${ult.hasta}"`:''}></div>
+    <div class="own-acts"><button type="button" class="btn own-no" id="ownCancel">Cancelar</button><button type="button" class="btn own-ok" id="ownOk">Confirmar</button></div>`;
+  panel.hidden=false;
+  document.getElementById('ownCancel').onclick=()=>{ panel.hidden=true; };
+  document.getElementById('ownOk').onclick=()=>{
+    const nombre=g('ownNombre'), tel=g('ownTel'), dni=g('ownDni'), fecha=g('ownFecha');
+    if(!nombre||!fecha){ alert('Completá el nombre del nuevo dueño y la fecha del cambio.'); return; }
+    if(ult&&ult.hasta&&fecha<ult.hasta){ alert('La fecha del cambio no puede ser anterior a la última reparación del dueño anterior ('+ownFmt(ult.hasta)+').'); return; }
+    // Si se está editando un trabajo anterior al cambio, se abre un trabajo nuevo para no tocar el historial
+    const ing=editing&&editing.trabajo&&editing.trabajo.fechaIngreso||'';
+    if(editing&&ing&&ing<fecha){
+      if(!confirm('Este trabajo es del '+ownFmt(ing)+' y queda a nombre del dueño anterior. Se va a abrir un trabajo nuevo para '+nombre+'. ¿Continuar?')) return;
+      const veh={...editing.vehiculo};
+      openForm();
+      document.getElementById('modal').classList.add('open');
+      const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=v==null?'':v; };
+      set('vehPatente',veh.patente); set('vehMarca',veh.marca); set('vehModelo',veh.modelo); set('vehAnio',veh.anio); set('vehKm',veh.km);
+    }
+    document.getElementById('cliNombre').value=nombre;
+    document.getElementById('cliTel').value=tel;
+    document.getElementById('cliDni').value=dni;
+    document.getElementById('ownerChange').checked=true;
+    document.getElementById('ownerChangeDate').value=fecha;
+    document.getElementById('ownPanel').hidden=true;
+    ownRefresh();
+  };
+}
+(function(){
+  const b=document.getElementById('btnOwnToggle'); if(b) b.onclick=ownOpen;
+  const p=document.getElementById('vehPatente'); if(p) p.addEventListener('change',()=>setTimeout(ownRefresh,0));
+})();
 </script>
 </body>
 
