@@ -10,7 +10,7 @@ login(){window.tsDeliveryUI?.cancel();this.clear();this.state='login';this.uid=n
 profile(){this.clear();this.state='profile';root.setAttribute('data-ts-role','none');root.setAttribute('data-ts-access','profile');},
 fail(message){this.ticket++;this.requiresLogin=true;this.login();window.currentUser=null;try{window.TSync?.stop();}catch(e){}const show=()=>{document.querySelectorAll('.modal.open').forEach(e=>e.classList.remove('open'));const screen=document.getElementById('loginScreen'),form=document.getElementById('loginForm'),pending=document.getElementById('pendingBox');if(screen)screen.style.display='grid';if(form)form.style.display='grid';if(pending)pending.style.display='none';try{if(typeof setLoginMsg==='function')setLoginMsg(message);}catch(e){}};show();if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',show,{once:true});try{const f=window.fb;if(f?.auth.currentUser)Promise.resolve(f.signOut(f.auth)).catch(()=>{});}catch(e){}},
 grant(user,ticket=this.ticket){const u=window.fb?.auth.currentUser;if(this.state!=='pending'||this.requiresLogin||ticket!==this.ticket||!user||!u||u.uid!==user.uid||!['Admin','Mecánico'].includes(user.role))return false;this.clear();this.uid=user.uid;this.initializing=false;root.setAttribute('data-ts-role',user.role==='Admin'?'admin':'mechanic');const app=document.getElementById('app');if(app){app.removeAttribute('inert');app.setAttribute('aria-busy','false');}this.state='ready';root.setAttribute('data-ts-access','ready');return true;}};
-root.setAttribute('data-ts-access','pending');root.setAttribute('data-ts-role','none');ui.arm();window.addEventListener('pagehide',()=>{if(window.currentUser&&!ui.initializing)ui.begin('resume');});window.addEventListener('pageshow',()=>{if(window.currentUser&&!ui.initializing&&typeof recheckAccess==='function')recheckAccess(true);});})();
+root.setAttribute('data-ts-access','pending');root.setAttribute('data-ts-role','none');ui.arm();window.addEventListener('pagehide',()=>{if(window.currentUser&&!ui.initializing)window.__tsHiddenAt=window.__tsHiddenAt||Date.now();});window.addEventListener('pageshow',()=>{if(window.currentUser&&!ui.initializing&&typeof recheckAccess==='function'){const away=Date.now()-(window.__tsHiddenAt||Date.now());window.__tsHiddenAt=0;recheckAccess(away>15*60000);}});})();
 </script>
 
 <script async src="https://unpkg.com/es-module-shims@1.8.0/dist/es-module-shims.js"></script>
@@ -524,10 +524,10 @@ hr.sep{border:none;border-top:1px solid var(--border);margin:14px 0}
           <div class="value" id="kpi-total">0</div>
           <div class="sub">histórico</div>
         </div>
-        <div class="card orange kpi k2">
-          <span class="kpi-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 005.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></span><h3>En proceso</h3>
-          <div class="value" id="kpi-proceso">0</div>
-          <div class="sub">activos</div>
+        <div class="card kpi k2" role="button" tabindex="0" aria-label="Abrir turnos">
+          <span class="kpi-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><circle cx="12" cy="15.5" r="3"/><path d="M12 14.2v1.4l.9.9"/></svg></span><h3>Turnos del mes</h3>
+          <div class="value" id="kpi-turnos">0</div>
+          <div class="sub" id="kpi-turnos-sub">hoy</div>
         </div>
         <div class="card cal-card kpi k3" id="card-entregados" onclick="abrirCalendario()">
           <span class="kpi-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span><h3>Trabajos del mes</h3>
@@ -1078,7 +1078,7 @@ function renderDashboard(){
   const fact = entregadosMes.reduce((a,b)=>a+(b.total||0),0);
 
   $('#kpi-total').textContent = total;
-  $('#kpi-proceso').textContent = enProc;
+  { const kp=document.getElementById('kpi-proceso'); if(kp) kp.textContent = enProc; }
   $('#kpi-trabajos-mes').textContent = contarTrabajosDelMes(db.trabajos,now);
   $('#kpi-mes-label').textContent = now.toLocaleDateString('es-AR',{month:'long',year:'numeric'});
   $('#kpi-fact').textContent = ars(fact);
@@ -2493,7 +2493,7 @@ async function toggleManualBlock(uid){try{const me=await verifyAdminAccess();if(
 let tsAccessCheck=null;
 function watchAccess(user){stopAccessWatch();const epoch=authEpoch;manualWatch=fb.onSnapshot(memberDoc(user.uid),{includeMetadataChanges:true},snap=>{if(epoch!==authEpoch||snap.metadata.fromCache)return;const m=snap.exists()?snap.data():null;if(accessDenied(m)||!['Admin','Mecánico'].includes(m.role)){closeManualSession('Tu acceso fue bloqueado o deshabilitado.');return;}if(window.currentUser&&m.role!==window.currentUser.role)recheckAccess(true);},()=>{if(epoch===authEpoch)closeManualSession('No se pudo verificar el acceso.');});manualPoll=setInterval(()=>{if(window.currentUser?.role==='Mecánico')recheckAccess();},15000);}
 async function recheckAccess(gated=false){const u=window.fb?.auth.currentUser,epoch=authEpoch,ticket=window.tsAuthUi.ticket;if(!u||!window.currentUser||window.tsAuthUi.initializing||window.tsAuthUi.requiresLogin)return;if(gated)window.tsAuthUi.begin('resume');if(tsAccessCheck&&tsAccessCheck.uid===u.uid&&tsAccessCheck.epoch===epoch&&tsAccessCheck.ticket===ticket)return tsAccessCheck.promise;const job={uid:u.uid,epoch,ticket,promise:null};job.promise=(async()=>{try{const snap=await serverTimeout(fb.getDocFromServer(memberDoc(u.uid)));if(epoch!==authEpoch||ticket!==window.tsAuthUi.ticket||fb.auth.currentUser?.uid!==u.uid||!window.currentUser)return;const m=snap.exists()?snap.data():null;if(accessDenied(m)||!['Admin','Mecánico'].includes(m.role)){await closeManualSession('Tu acceso fue bloqueado o deshabilitado.');return;}const changed=window.currentUser.role!==m.role;if(changed){window.tsAuthUi.begin('resume');document.querySelectorAll('.modal.open').forEach(e=>e.classList.remove('open'));}window.currentUser.role=m.role;window.currentUser.name=m.name||window.currentUser.name;window.currentUser.firstName=m.firstName||'';window.currentUser.lastName=m.lastName||'';if(changed){renderDashboard();renderTrabajos();if(state.view==='mis-trabajos')renderMisTrabajos();}aplicarPermisos();if(epoch!==authEpoch||ticket!==window.tsAuthUi.ticket||fb.auth.currentUser?.uid!==u.uid)return;if(window.tsAuthUi.state==='pending'){if(window.tsAuthUi.grant(window.currentUser,ticket))checkAuth();}else checkAuth();}catch(err){if(epoch!==authEpoch||ticket!==window.tsAuthUi.ticket)return;if(tsTransient(err)&&window.currentUser){if(window.tsAuthUi.state==='pending'&&window.tsAuthUi.grant(window.currentUser,ticket))checkAuth();return;}await closeManualSession('No se pudo verificar tu acceso. Volvé a ingresar con conexión.');}finally{if(tsAccessCheck===job)tsAccessCheck=null;}})();tsAccessCheck=job;return job.promise;}
-window.addEventListener('offline',()=>{if(window.currentUser?.role==='Mecánico')closeManualSession('Necesitás conexión para verificar tu acceso.');});window.addEventListener('focus',()=>{if(window.currentUser&&!window.tsAuthUi.initializing)recheckAccess(true);});document.addEventListener('visibilitychange',()=>{if(!window.currentUser||window.tsAuthUi.initializing)return;if(document.hidden)window.tsAuthUi.begin('resume');else recheckAccess(true);});
+window.addEventListener('offline',()=>{if(window.currentUser?.role==='Mecánico')closeManualSession('Necesitás conexión para verificar tu acceso.');});window.addEventListener('focus',()=>{if(window.currentUser&&!window.tsAuthUi.initializing)recheckAccess(true);});document.addEventListener('visibilitychange',()=>{if(!window.currentUser||window.tsAuthUi.initializing)return;if(document.hidden){window.__tsHiddenAt=window.__tsHiddenAt||Date.now();return;}const away=Date.now()-(window.__tsHiddenAt||Date.now());window.__tsHiddenAt=0;recheckAccess(away>15*60000);});
 async function renderUsers(){
   const list = document.getElementById('usersList');
   list.innerHTML = '<div class="empty">Cargando usuarios…</div>';
@@ -4301,7 +4301,7 @@ function cambiarMesCalendario(d){
 .stk-b.low{background:rgba(234,179,8,.18);color:#fde9a0;border:1px solid rgba(234,179,8,.45)}
 .stk-b.zero{background:rgba(229,72,77,.18);color:#ffb4b6;border:1px solid rgba(229,72,77,.5)}
 #stockSheet{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
-#stockSheet .box{background:var(--card);border:1px solid var(--border);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:92vh;overflow-y:auto;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
+#stockSheet .box{background:var(--card);border:1px solid var(--border);border-radius:18px 18px 0 0;width:100%;max-width:560px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));box-sizing:border-box}
 #stockSheet h3{margin:0 0 12px;font-size:17px}
 .stk-mov{font-size:12px;color:var(--text2);padding:6px 0;border-bottom:1px solid var(--border)}
 </style>
@@ -5144,6 +5144,306 @@ function ownOpen(){
 (function(){
   const b=document.getElementById('btnOwnToggle'); if(b) b.onclick=ownOpen;
   const p=document.getElementById('vehPatente'); if(p) p.addEventListener('change',()=>setTimeout(ownRefresh,0));
+})();
+</script>
+<style id="ts-turnos">
+#view-dashboard .k2{cursor:pointer;--kc:#38bdf8}
+#view-dashboard .k2 .tn-due{display:inline-block;margin-left:6px;font-size:11px;font-weight:800;color:#fff;background:#ef4444;border-radius:99px;padding:2px 7px;vertical-align:2px}
+#tnCartel{position:fixed;inset:0;z-index:9700;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+#tnCartel .tc-box{width:100%;max-width:420px;background:#121721;border:1px solid rgba(34,197,94,.5);border-radius:20px;padding:20px;color:#e8eef6;box-shadow:0 20px 50px rgba(0,0,0,.6);max-height:90vh;overflow:auto}
+#tnCartel .tc-ic{width:52px;height:52px;border-radius:16px;background:rgba(34,197,94,.16);display:grid;place-items:center;font-size:26px;margin-bottom:10px}
+#tnCartel h3{margin:0 0 8px;font-size:19px}
+#tnCartel .tc-p{margin:0 0 12px;font-size:14.5px;color:#aeb8c5;line-height:1.5}
+#tnCartel .tc-p b{color:#f1f4f9}
+#tnCartel .tc-msg{white-space:pre-wrap;background:#0b0f16;border:1px solid #222a37;border-radius:12px;padding:12px;font-size:13.5px;color:#d1fae5;margin-bottom:14px}
+#tnCartel .tc-b{width:100%;min-height:48px;border-radius:14px;border:1px solid #2b3445;background:#1a202c;color:#dfe5ee;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}
+#tnCartel .tc-b.wa{background:linear-gradient(180deg,#22c55e,#16a34a);border:0;color:#fff;margin-bottom:10px;min-height:52px;font-size:16px}
+#tnCartel .tc-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tnBanner{display:none;margin:14px 0 0;padding:12px 14px;border-radius:14px;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.45);color:#bbf7d0;font-weight:700;font-size:14px;cursor:pointer;align-items:center;gap:10px}
+#tnBanner.on{display:flex}
+#tnSheet{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.72);display:flex;align-items:flex-end;justify-content:center}
+#tnSheet .box{background:#0f141c;border:1px solid #222a37;border-radius:18px 18px 0 0;width:100%;max-width:620px;height:94vh;height:94dvh;max-height:calc(100% - 8px);overflow-y:auto;padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px));box-sizing:border-box;color:#e8eef6}
+#tnSheet .tn-top{display:flex;align-items:center;gap:10px;margin:-16px -16px 14px;padding:12px 16px;position:sticky;top:-16px;z-index:3;background:#0f141c;border-bottom:1px solid #1d2430}
+#tnSheet .tn-volver{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9001;width:min(588px,calc(100% - 32px));min-height:54px;border-radius:16px;border:1px solid #334155;background:#1f2937;color:#fff;font:inherit;font-size:17px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;gap:8px}
+#tnSheet .tn-home{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:12px;border:1px solid #2b3445;background:#1a202c;color:#ff9a4d;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+#tnSheet .tn-top h3{margin:0;font-size:19px;flex:1}
+#tnSheet .tn-x{width:40px;height:40px;border-radius:12px;border:1px solid #2b3445;background:#1a202c;color:#dfe5ee;font-size:16px;cursor:pointer}
+#tnSheet .tn-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#121721;border:1px solid #222a37;border-radius:14px;padding:4px;margin-bottom:14px}
+#tnSheet .tn-tabs button{min-height:40px;border:0;border-radius:10px;background:transparent;color:#8b95a3;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+#tnSheet .tn-tabs button.on{background:#1f2937;color:#fff}
+#tnSheet .tn-new{width:100%;min-height:52px;border:0;border-radius:16px;background:linear-gradient(180deg,#f6821f,#eb5c14);color:#fff;font:inherit;font-size:16px;font-weight:800;cursor:pointer;margin-bottom:14px}
+#tnSheet .tn-warn{background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.45);color:#fde68a;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px;line-height:1.45}
+#tnSheet .tn-due{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.45);border-radius:16px;padding:12px;margin-bottom:16px}
+#tnSheet .tn-due h4{margin:0 0 8px;font-size:15px;color:#bbf7d0}
+#tnSheet .tn-day{font-size:13px;font-weight:800;color:#8b95a3;text-transform:uppercase;letter-spacing:.4px;margin:16px 2px 8px}
+#tnSheet .tn-card{background:#121721;border:1px solid #222a37;border-radius:16px;padding:12px 14px;margin-bottom:10px;display:grid;grid-template-columns:62px 1fr;gap:12px;position:relative;overflow:hidden}
+#tnSheet .tn-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--sc,#38bdf8)}
+#tnSheet .tn-card.cancelado{opacity:.55}
+#tnSheet .tn-h{font-size:20px;font-weight:900;color:#f1f4f9;line-height:1.1}
+#tnSheet .tn-h small{display:block;font-size:11px;color:#8b95a3;font-weight:600;margin-top:2px}
+#tnSheet .tn-c b{font-size:15px;color:#f1f4f9}
+#tnSheet .tn-c .tn-m{font-size:13px;color:#aeb8c5;margin-top:2px}
+#tnSheet .tn-pill{display:inline-block;margin-top:6px;margin-right:6px;font-size:11px;font-weight:800;padding:3px 8px;border-radius:99px;background:#1f2937;color:#cbd5e1}
+#tnSheet .tn-pill.ok{background:rgba(34,197,94,.15);color:#86efac}
+#tnSheet .tn-pill.wait{background:rgba(56,189,248,.15);color:#7dd3fc}
+#tnSheet .tn-acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+#tnSheet .tn-acts button,#tnSheet .tn-btn{min-height:38px;border-radius:11px;border:1px solid #2b3445;background:#1a202c;color:#dfe5ee;font:inherit;font-size:13px;font-weight:700;padding:6px 12px;cursor:pointer}
+#tnSheet .tn-acts .wa,#tnSheet .tn-btn.wa{background:#16a34a;border-color:#16a34a;color:#fff}
+#tnSheet .tn-acts .gc{color:#93c5fd}
+#tnSheet .tn-empty{text-align:center;color:#8b95a3;padding:30px 10px;font-size:14px}
+#tnSheet label{display:block;font-size:13px;font-weight:600;color:#aeb8c5;margin:12px 2px 6px}
+#tnSheet .tn-in{width:100%;box-sizing:border-box;background:#0b0f16;border:1px solid #273041;border-radius:12px;color:#e8eef6;font:inherit;font-size:15px;padding:12px 14px;outline:none}
+#tnSheet .tn-in:focus{border-color:#38bdf8}
+#tnSheet textarea.tn-in{min-height:110px;line-height:1.45;resize:vertical}
+#tnSheet .tn-g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#tnSheet .tn-sec{background:#121721;border:1px solid #222a37;border-radius:16px;padding:14px;margin-top:14px}
+#tnSheet .tn-sec h4{margin:0 0 2px;font-size:15px}
+#tnSheet .tn-hint{font-size:12.5px;color:#8b95a3;margin:2px 2px 0;line-height:1.45}
+#tnSheet .tn-sw{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#e5e9f0;margin:4px 0}
+#tnSheet .tn-sw input{width:20px;height:20px;accent-color:#22c55e;margin:0}
+#tnSheet .tn-vars{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#tnSheet .tn-vars button{border:1px dashed #3b4659;background:transparent;color:#7dd3fc;border-radius:8px;font:inherit;font-size:12px;padding:4px 8px;cursor:pointer}
+#tnSheet .tn-prev{white-space:pre-wrap;background:#0b0f16;border:1px solid #222a37;border-radius:12px;padding:12px;font-size:13.5px;color:#d1fae5;margin-top:8px}
+#tnSheet .tn-foot{display:grid;grid-template-columns:1fr 2fr;gap:10px;margin-top:18px}
+#tnSheet .tn-foot .tn-save{background:linear-gradient(180deg,#22c55e,#16a34a);border:0;color:#fff;min-height:50px;font-size:15px}
+#tnSheet .tn-foot .tn-btn{min-height:50px}
+#tnSheet .tn-del{width:100%;margin-top:10px;background:transparent!important;border-color:rgba(239,68,68,.5)!important;color:#f87171!important}
+</style>
+<script>
+// ===== Turnos: agenda, Google Calendar y recordatorios por WhatsApp =====
+(function(){
+  const $t=s=>document.querySelector(s);
+  const E=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const LS='ts_turnos_local', LSC='ts_turnos_cfg_local', LSN='ts_turnos_notif';
+  const DEF={cuando:'1d',horaEnvio:'10:00',gcalAuto:false,confOn:true,
+    plantilla:'Hola {nombre}! 👋 Te recordamos tu turno en {taller} el {fecha} a las {hora} hs para tu {vehiculo} ({patente}).\nPor favor confirmá respondiendo este mensaje. ¡Gracias!',
+    plantillaConf:'Hola {nombre}, quedó agendado tu turno en {taller} para el {fecha} a las {hora} hs ({vehiculo} {patente}). Te vamos a mandar un recordatorio antes. ¡Gracias!'};
+  const CUANDO=[['1h','1 hora antes'],['3h','3 horas antes'],['dia','El mismo día'],['1d','1 día antes'],['2d','2 días antes']];
+  const ESTADOS={pendiente:['Pendiente','#38bdf8'],confirmado:['Confirmado','#22c55e'],cumplido:['Cumplido','#a855f7'],cancelado:['Cancelado','#ef4444']};
+  let items=[],cfg={...DEF},unsub=null,local=false,err=null,tab='agenda',verAnt=false;
+  const COL=()=>fb.collection(fb.dbfs,'talleres',TALLER_ID,'turnos');
+  const REF=id=>fb.doc(fb.dbfs,'talleres',TALLER_ID,'turnos',id);
+  const nid=()=>(window.crypto&&crypto.randomUUID)?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  const pad=n=>String(n).padStart(2,'0');
+  const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  const taller=()=>{try{return JSON.parse(localStorage.getItem('tallersync_taller')||'{}');}catch(e){return {};}};
+  const quien=()=>{const u=window.currentUser||{};return u.name||u.email||'';};
+  const base=t=>new Date(t.fecha+'T'+(t.hora||'09:00')+':00');
+  function sendAt(t){const r=t.rec||{},b=base(t),he=(r.horaEnvio||cfg.horaEnvio||'10:00');const at=(days)=>{const d=new Date(b);d.setDate(d.getDate()-days);const [h,m]=he.split(':');d.setHours(+h||0,+m||0,0,0);return d;};
+    switch(r.cuando||cfg.cuando){case '1h':return new Date(b-3600e3);case '3h':return new Date(b-3*3600e3);case 'dia':{const d=at(0);return d<b?d:new Date(b-3600e3);}case '2d':return at(2);default:return at(1);}}
+  const activo=t=>t.estado!=='cancelado'&&t.estado!=='cumplido';
+  const pendientes=()=>{const now=Date.now();return items.filter(t=>activo(t)&&t.rec&&t.rec.on&&!t.recEnviado&&sendAt(t)<=now&&base(t)>now);};
+  function fechaTxt(t){const d=base(t);return d.toLocaleDateString('es-AR',{weekday:'long'})+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1);}
+  function llenar(tpl,t){const n=(t.cliente||'').trim();return String(tpl||'').replace(/\{nombre\}/g,n.split(/\s+/)[0]||'').replace(/\{cliente\}/g,n).replace(/\{fecha\}/g,fechaTxt(t)).replace(/\{hora\}/g,t.hora||'').replace(/\{patente\}/g,t.patente||'').replace(/\{vehiculo\}/g,t.vehiculo||'vehículo').replace(/\{motivo\}/g,t.motivo||'').replace(/\{taller\}/g,taller().nombre||'el taller').replace(/\(\s*\)/g,'').replace(/ {2,}/g,' ');}
+  function tel(t){let x=String(t||'').replace(/\D/g,'');if(!x)return '';x=x.replace(/^0/,'');if(!x.startsWith('54'))x='549'+x.replace(/^15/,'');return x;}
+  function wa(numero,texto){window.open('https://wa.me/'+tel(numero)+'?text='+encodeURIComponent(texto),'_blank');}
+  function gcal(t){const b=base(t),f=new Date(b.getTime()+3600e3),s=d=>d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00';
+    const det=[t.motivo&&('Motivo: '+t.motivo),t.tel&&('Tel: '+t.tel),t.notas].filter(Boolean).join('\n');
+    window.open('https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Turno '+(t.patente||'')+' · '+(t.cliente||''))+'&dates='+s(b)+'/'+s(f)+'&ctz=America/Argentina/Buenos_Aires&details='+encodeURIComponent(det)+'&location='+encodeURIComponent(taller().direccion||''),'_blank');}
+
+  // ---- datos ----
+  function loadLocal(){try{items=JSON.parse(localStorage.getItem(LS)||'[]');cfg={...DEF,...JSON.parse(localStorage.getItem(LSC)||'{}')};}catch(e){items=[];}}
+  function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(items));localStorage.setItem(LSC,JSON.stringify(cfg));}catch(e){}}
+  function start(){stop();loadLocal();if(!window.fb||!fb.onSnapshot||typeof TALLER_ID==='undefined'){local=true;refresh();return;}
+    try{unsub=fb.onSnapshot(COL(),snap=>{const arr=[];let c={...DEF};snap.docs.forEach(d=>{const x=d.data();if(d.id==='_config')c={...DEF,...x};else arr.push({...x,id:d.id});});items=arr;cfg=c;local=false;err=null;saveLocal();refresh();},
+      e=>{err=e;local=true;loadLocal();refresh();});}catch(e){err=e;local=true;refresh();}}
+  function stop(){if(unsub){try{unsub();}catch(e){}unsub=null;}}
+  async function put(t){t.updatedAt=Date.now();const i=items.findIndex(x=>x.id===t.id);if(i>=0)items[i]=t;else items.push(t);saveLocal();refresh();
+    if(!local){try{await fb.setDoc(REF(t.id),t);}catch(e){err=e;local=true;refresh();}}}
+  async function del(id){items=items.filter(x=>x.id!==id);saveLocal();refresh();if(!local){try{await fb.deleteDoc(REF(id));}catch(e){err=e;}}}
+  async function putCfg(){saveLocal();if(!local){try{await fb.setDoc(REF('_config'),cfg);}catch(e){err=e;local=true;}}refresh();}
+
+  // ---- inicio ----
+  function dash(){
+    const now=new Date(),hoy=ymd(now),mes=hoy.slice(0,7),h=items.filter(t=>t.fecha===hoy&&t.estado!=='cancelado').length,nMes=items.filter(t=>(t.fecha||'').slice(0,7)===mes&&t.estado!=='cancelado').length,due=pendientes().length;
+    const v=$t('#kpi-turnos'),s=$t('#kpi-turnos-sub');if(v)v.innerHTML=nMes+(due?'<span class="tn-due">'+due+'</span>':'');if(s)s.textContent=now.toLocaleDateString('es-AR',{month:'long'})+' · '+h+' hoy';
+    const b=$t('#tnBanner');if(b){b.classList.toggle('on',due>0);b.innerHTML='📩 Tenés '+due+(due===1?' recordatorio':' recordatorios')+' de turno para enviar por WhatsApp<span style="margin-left:auto">Ver →</span>';}
+    notificar();cartel();
+  }
+  // ---- cartel de aviso cuando llega la hora del recordatorio ----
+  const LSP='ts_turnos_pospuesto';
+  function pospuestos(){try{return JSON.parse(localStorage.getItem(LSP)||'{}');}catch(e){return {};}}
+  function cartel(){
+    if(document.documentElement.getAttribute('data-ts-access')!=='ready'||$t('#tnCartel'))return;
+    const pp=pospuestos(),now=Date.now();
+    const t=pendientes().filter(x=>!x.recSinCartel&&!(pp[x.id]>now)).sort((a,b)=>base(a)-base(b))[0];if(!t)return;
+    const o=document.createElement('div');o.id='tnCartel';
+    const cuando=(()=>{const d=base(t),h=ymd(new Date()),m=ymd(new Date(now+864e5));return (t.fecha===h?'hoy':t.fecha===m?'mañana':fechaTxt(t))+' a las '+t.hora+' hs';})();
+    o.innerHTML='<div class="tc-box" role="alertdialog" aria-labelledby="tcT"><div class="tc-ic">📩</div><h3 id="tcT">Avisale al cliente de su turno</h3>'
+      +'<p class="tc-p"><b>'+E(t.cliente||'Cliente')+'</b> tiene turno <b>'+E(cuando)+'</b>'+(t.patente||t.vehiculo?'<br>'+E([t.vehiculo,t.patente].filter(Boolean).join(' · ')):'')+(t.motivo?'<br><span>'+E(t.motivo)+'</span>':'')+'</p>'
+      +'<div class="tc-msg">'+E(llenar((t.rec&&t.rec.msg)||cfg.plantilla,t))+'</div>'
+      +(t.tel?'<button type="button" class="tc-b wa" id="tcEnviar">Enviar por WhatsApp</button>':'<p class="tc-p" style="color:#fca5a5">Este turno no tiene teléfono cargado.</p><button type="button" class="tc-b wa" id="tcEditar">Cargar teléfono</button>')
+      +'<div class="tc-row"><button type="button" class="tc-b" id="tcLuego">Recordar en 30 min</button><button type="button" class="tc-b" id="tcYa">Ya le avisé</button></div></div>';
+    document.body.appendChild(o);
+    const fin=()=>{o.remove();setTimeout(cartel,300);};
+    const posp=min=>{const p=pospuestos();p[t.id]=Date.now()+min*60000;try{localStorage.setItem(LSP,JSON.stringify(p));}catch(e){}};
+    const en=$t('#tcEnviar');if(en)en.onclick=()=>{wa(t.tel,llenar((t.rec&&t.rec.msg)||cfg.plantilla,t));put({...t,recEnviado:Date.now()});fin();};
+    const ed=$t('#tcEditar');if(ed)ed.onclick=()=>{posp(30);o.remove();open();form(t);};
+    $t('#tcLuego').onclick=()=>{posp(30);fin();};
+    $t('#tcYa').onclick=()=>{put({...t,recEnviado:Date.now()});fin();};
+  }
+  function notificar(){if(!('Notification' in window)||Notification.permission!=='granted')return;let ya;try{ya=JSON.parse(localStorage.getItem(LSN)||'[]');}catch(e){ya=[];}
+    pendientes().filter(t=>!ya.includes(t.id)).forEach(t=>{try{new Notification('Recordatorio de turno para enviar',{body:(t.cliente||'')+' · '+fechaTxt(t)+' '+t.hora+' hs',tag:'tn-'+t.id});}catch(e){}ya.push(t.id);});
+    try{localStorage.setItem(LSN,JSON.stringify(ya.slice(-200)));}catch(e){}}
+  function refresh(){dash();if($t('#tnSheet')&&!$t('#tnSheet').dataset.form)render();}
+
+  // ---- hoja principal ----
+  function close(){const s=$t('#tnSheet');if(s)s.remove();}
+  function salir(){close();}
+  function volverAgenda(){render();}
+  function open(){close();const o=document.createElement('div');o.id='tnSheet';o.innerHTML='<div class="box"></div>';o.onclick=e=>{if(e.target===o)salir();};document.body.appendChild(o);render();}
+  function card(t){const e=ESTADOS[t.estado]||ESTADOS.pendiente,sa=sendAt(t);
+    const rec=!t.rec||!t.rec.on?'<span class="tn-pill">Sin recordatorio</span>':t.recEnviado?'<span class="tn-pill ok">✓ Recordatorio enviado</span>':'<span class="tn-pill wait">Recordatorio: '+pad(sa.getDate())+'/'+pad(sa.getMonth()+1)+' '+pad(sa.getHours())+':'+pad(sa.getMinutes())+'</span>';
+    return '<div class="tn-card '+E(t.estado)+'" style="--sc:'+e[1]+'"><div class="tn-h">'+E(t.hora||'--:--')+'<small>'+e[0]+'</small></div><div class="tn-c"><b>'+E(t.cliente||'Sin nombre')+'</b><div class="tn-m">'+E([t.patente,t.vehiculo].filter(Boolean).join(' · ')||'Sin vehículo')+(t.motivo?' — '+E(t.motivo):'')+'</div>'+rec+'</div>'
+      +'<div class="tn-acts"><button type="button" data-a="edit" data-id="'+E(t.id)+'">Editar</button>'+(t.tel?'<button type="button" class="wa" data-a="wa" data-id="'+E(t.id)+'">WhatsApp</button>':'')+'<button type="button" class="gc" data-a="gcal" data-id="'+E(t.id)+'">Google Calendar</button>'+(activo(t)?'<button type="button" data-a="trab" data-id="'+E(t.id)+'">Crear trabajo</button>':'')+'</div></div>';}
+  function render(){const box=$t('#tnSheet .box');if(!box)return;delete $t('#tnSheet').dataset.form;
+    const warn=local&&err?'<div class="tn-warn">Los turnos se están guardando solo en este celular: Firebase no permite usar la colección <b>turnos</b> todavía. Hay que habilitarla en las reglas de Firestore igual que la de stock.</div>':'';
+    let body='';
+    if(tab==='agenda'){
+      const due=pendientes();
+      body+='<button type="button" class="tn-new" id="tnNuevo">+ Nuevo turno</button>';
+      if(due.length)body+='<div class="tn-due"><h4>📩 Recordatorios para enviar ahora</h4>'+due.map(t=>'<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(34,197,94,.2)"><div style="flex:1;font-size:13.5px"><b>'+E(t.cliente||'')+'</b><br><span style="color:#8b95a3">'+E(fechaTxt(t))+' '+E(t.hora)+' hs'+(t.patente?' · '+E(t.patente):'')+'</span></div><button type="button" class="tn-btn wa" data-a="send" data-id="'+E(t.id)+'">Enviar</button></div>').join('')+'<p class="tn-hint" style="margin-top:6px">Se abre WhatsApp con el mensaje escrito: solo tocá enviar.</p></div>';
+      const hoy=ymd(new Date());
+      const lista=items.filter(t=>verAnt?t.fecha<hoy:t.fecha>=hoy).sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora)*(verAnt?-1:1));
+      if(!lista.length)body+='<div class="tn-empty">'+(verAnt?'No hay turnos anteriores.':'No hay turnos agendados.<br>Tocá "Nuevo turno" para cargar el primero.')+'</div>';
+      let dia='';const man=ymd(new Date(Date.now()+864e5));
+      lista.forEach(t=>{if(t.fecha!==dia){dia=t.fecha;const lbl=dia===hoy?'Hoy':dia===man?'Mañana':base(t).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});body+='<div class="tn-day">'+E(lbl)+'</div>';}body+=card(t);});
+      body+='<button type="button" class="tn-btn" id="tnAnt" style="width:100%;margin-top:10px">'+(verAnt?'← Ver próximos turnos':'Ver turnos anteriores')+'</button>';
+    } else {
+      const prev={cliente:'Juan Pérez',fecha:ymd(new Date(Date.now()+864e5)),hora:'09:30',patente:'AE241PY',vehiculo:'Peugeot 208',motivo:'Service'};
+      const vars=['{nombre}','{cliente}','{fecha}','{hora}','{vehiculo}','{patente}','{motivo}','{taller}'].map(v=>'<button type="button" data-var="'+v+'">'+v+'</button>').join('');
+      body+='<div class="tn-sec"><h4>Recordatorio antes del turno</h4><p class="tn-hint">Este es el mensaje que se le manda al cliente antes del turno. Las palabras entre llaves se reemplazan solas.</p>'
+        +'<textarea class="tn-in" id="tnTpl" style="margin-top:10px">'+E(cfg.plantilla)+'</textarea><div class="tn-vars" data-for="tnTpl">'+vars+'</div>'
+        +'<div class="tn-g2"><div><label>Cuándo enviarlo</label><select class="tn-in" id="tnCuando">'+CUANDO.map(([k,l])=>'<option value="'+k+'"'+(cfg.cuando===k?' selected':'')+'>'+l+'</option>').join('')+'</select></div><div><label>Hora de envío</label><input type="time" class="tn-in" id="tnHoraEnv" value="'+E(cfg.horaEnvio)+'"></div></div>'
+        +'<p class="tn-hint">La hora de envío se usa para "1 día antes", "2 días antes" y "El mismo día".</p><label>Vista previa</label><div class="tn-prev" id="tnPrev">'+E(llenar(cfg.plantilla,prev))+'</div></div>'
+        +'<div class="tn-sec"><h4>Mensaje al agendar</h4><label class="tn-sw"><input type="checkbox" id="tnConfOn"'+(cfg.confOn?' checked':'')+'> Mostrar la opción para enviarlo al cargar un turno nuevo</label><textarea class="tn-in" id="tnTplConf" style="margin-top:6px">'+E(cfg.plantillaConf)+'</textarea><div class="tn-vars" data-for="tnTplConf">'+vars+'</div></div>'
+        +'<div class="tn-sec"><h4>Google Calendar</h4><label class="tn-sw"><input type="checkbox" id="tnGcal"'+(cfg.gcalAuto?' checked':'')+'> Abrir Google Calendar al guardar un turno nuevo</label><p class="tn-hint">Abre el evento ya armado en tu Google Calendar: solo tocás Guardar ahí.</p></div>'
+        +'<div class="tn-sec"><h4>Avisos en el celular</h4><p class="tn-hint">Te avisa cuando hay un recordatorio para enviar, mientras la app esté abierta o en segundo plano.</p><button type="button" class="tn-btn" id="tnNotif" style="margin-top:10px">'+(('Notification' in window)&&Notification.permission==='granted'?'✓ Avisos activados':'Activar avisos')+'</button></div>'
+        +'<button type="button" class="tn-new" id="tnCfgSave" style="margin-top:16px;background:linear-gradient(180deg,#22c55e,#16a34a)">Guardar mensajes</button>';
+    }
+    box.innerHTML='<div class="tn-top"><button type="button" class="tn-home" id="tnCerrar" aria-label="Volver">← Volver</button><h3>Turnos</h3></div><div class="tn-tabs"><button type="button" data-tab="agenda" class="'+(tab==='agenda'?'on':'')+'">Agenda</button><button type="button" data-tab="msg" class="'+(tab==='msg'?'on':'')+'">Mensajes automáticos</button></div>'+warn+body;
+    $t('#tnCerrar').onclick=salir;
+    box.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render();});
+    if(tab==='agenda'){$t('#tnNuevo').onclick=()=>form(null);$t('#tnAnt').onclick=()=>{verAnt=!verAnt;render();};
+      box.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>accion(b.dataset.a,items.find(x=>x.id===b.dataset.id)));}
+    else{
+      box.querySelectorAll('.tn-vars button').forEach(b=>b.onclick=()=>{const ta=$t('#'+b.parentElement.dataset.for),p=ta.selectionStart??ta.value.length;ta.value=ta.value.slice(0,p)+b.dataset.var+ta.value.slice(ta.selectionEnd??p);ta.focus();ta.dispatchEvent(new Event('input'));});
+      const pv=()=>{$t('#tnPrev').textContent=llenar($t('#tnTpl').value,{cliente:'Juan Pérez',fecha:ymd(new Date(Date.now()+864e5)),hora:'09:30',patente:'AE241PY',vehiculo:'Peugeot 208',motivo:'Service'});};$t('#tnTpl').oninput=pv;
+      $t('#tnNotif').onclick=async()=>{if(!('Notification' in window)){alert('Este navegador no permite avisos.');return;}const p=await Notification.requestPermission();if(p!=='granted')alert('No se activaron los avisos. Podés habilitarlos desde los permisos del navegador.');render();};
+      $t('#tnCfgSave').onclick=()=>{cfg={...cfg,plantilla:$t('#tnTpl').value,plantillaConf:$t('#tnTplConf').value,cuando:$t('#tnCuando').value,horaEnvio:$t('#tnHoraEnv').value||'10:00',confOn:$t('#tnConfOn').checked,gcalAuto:$t('#tnGcal').checked};putCfg();alert('Mensajes guardados.');};
+    }
+  }
+  function accion(a,t){if(!t)return;
+    if(a==='edit')form(t);
+    else if(a==='gcal')gcal(t);
+    else if(a==='wa')wa(t.tel,llenar((t.rec&&t.rec.msg)||cfg.plantilla,t));
+    else if(a==='send'){if(!t.tel){alert('Este turno no tiene teléfono cargado.');form(t);return;}wa(t.tel,llenar((t.rec&&t.rec.msg)||cfg.plantilla,t));put({...t,recEnviado:Date.now()});}
+    else if(a==='trab'){close();if(typeof openForm!=='function')return;openForm();const m=document.getElementById('modal');if(m)m.classList.add('open');
+      const set=(id,v)=>{const el=document.getElementById(id);if(el&&v)el.value=v;};
+      set('vehPatente',(t.patente||'').toUpperCase());const p=document.getElementById('vehPatente');if(p&&t.patente)p.dispatchEvent(new Event('change'));
+      set('cliNombre',t.cliente);set('cliTel',t.tel);set('traSolicitado',t.motivo);put({...t,estado:'cumplido'});}
+  }
+
+  // ---- formulario de turno ----
+  function form(t){const nuevo=!t;t=t?JSON.parse(JSON.stringify(t)):{id:nid(),fecha:ymd(new Date(Date.now()+864e5)),hora:'09:00',estado:'pendiente',rec:{on:true,cuando:cfg.cuando,horaEnvio:cfg.horaEnvio,msg:''},createdAt:Date.now(),por:quien()};
+    t.rec=t.rec||{on:false,cuando:cfg.cuando,horaEnvio:cfg.horaEnvio,msg:''};
+    const box=$t('#tnSheet .box');$t('#tnSheet').dataset.form='1';
+    const pats=[...new Set(((typeof db!=='undefined'&&db.trabajos)||[]).map(x=>x.vehiculo&&x.vehiculo.patente).filter(Boolean))];
+    box.innerHTML='<div class="tn-top"><button type="button" class="tn-x" id="tnBack" aria-label="Volver">←</button><h3>'+(nuevo?'Nuevo turno':'Editar turno')+'</h3></div>'
+      +'<label>Patente</label><input class="tn-in" id="tfPat" list="tnPats" style="text-transform:uppercase" placeholder="AB 123 CD" value="'+E(t.patente||'')+'"><datalist id="tnPats">'+pats.map(p=>'<option value="'+E(p)+'">').join('')+'</datalist>'
+      +'<p class="tn-hint">Si el auto ya vino al taller, se completan solos el cliente y el vehículo.</p>'
+      +'<label>Cliente</label><input class="tn-in" id="tfCli" placeholder="Nombre y apellido" value="'+E(t.cliente||'')+'">'
+      +'<div class="tn-g2"><div><label>Teléfono (WhatsApp)</label><input class="tn-in" id="tfTel" inputmode="tel" placeholder="11 5555 1234" value="'+E(t.tel||'')+'"></div><div><label>Vehículo</label><input class="tn-in" id="tfVeh" placeholder="Peugeot 208" value="'+E(t.vehiculo||'')+'"></div></div>'
+      +'<div class="tn-g2"><div><label>Fecha</label><input type="date" class="tn-in" id="tfFecha" value="'+E(t.fecha)+'"></div><div><label>Hora</label><input type="time" class="tn-in" id="tfHora" value="'+E(t.hora)+'"></div></div>'
+      +'<label>Motivo</label><input class="tn-in" id="tfMot" placeholder="Ej: Service, ruido en tren delantero" value="'+E(t.motivo||'')+'">'
+      +'<label>Estado</label><select class="tn-in" id="tfEst">'+Object.entries(ESTADOS).map(([k,[l]])=>'<option value="'+k+'"'+(t.estado===k?' selected':'')+'>'+l+'</option>').join('')+'</select>'
+      +'<label>Notas</label><input class="tn-in" id="tfNotas" placeholder="Opcional" value="'+E(t.notas||'')+'">'
+      +'<div class="tn-sec"><label class="tn-sw" style="margin:0"><input type="checkbox" id="tfRecOn"'+(t.rec.on?' checked':'')+'> Enviar recordatorio por WhatsApp</label><div id="tfRecBox">'
+      +'<div class="tn-g2"><div><label>Cuándo</label><select class="tn-in" id="tfCuando">'+CUANDO.map(([k,l])=>'<option value="'+k+'"'+((t.rec.cuando||cfg.cuando)===k?' selected':'')+'>'+l+'</option>').join('')+'</select></div><div><label>Hora de envío</label><input type="time" class="tn-in" id="tfHoraEnv" value="'+E(t.rec.horaEnvio||cfg.horaEnvio)+'"></div></div>'
+      +'<p class="tn-hint" id="tfCuandoTxt"></p><label>Mensaje para este turno</label><textarea class="tn-in" id="tfMsg">'+E(t.rec.msg||cfg.plantilla)+'</textarea><p class="tn-hint">Podés cambiar el texto solo para este cliente. El mensaje general se edita en "Mensajes automáticos".</p>'
+      +(t.recEnviado?'<p class="tn-hint" style="color:#86efac">✓ Recordatorio enviado el '+new Date(t.recEnviado).toLocaleString('es-AR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'. <button type="button" class="tn-btn" id="tfReenv" style="min-height:30px;padding:2px 8px">Volver a programar</button></p>':'')
+      +'</div></div>'
+      +(nuevo&&cfg.confOn?'<label class="tn-sw" style="margin-top:14px"><input type="checkbox" id="tfConf"> Avisarle ahora por WhatsApp que el turno quedó agendado</label>':'')
+      +'<div class="tn-foot"><button type="button" class="tn-btn" id="tfCancel">Cancelar</button><button type="button" class="tn-btn tn-save" id="tfSave">Guardar turno</button></div>'
+      +(nuevo?'':'<button type="button" class="tn-btn tn-del" id="tfDel">Eliminar turno</button>');
+    const g=id=>($t('#'+id)||{}).value||'';
+    const leer=()=>({...t,patente:g('tfPat').trim().toUpperCase(),cliente:g('tfCli').trim(),tel:g('tfTel').trim(),vehiculo:g('tfVeh').trim(),fecha:g('tfFecha'),hora:g('tfHora'),motivo:g('tfMot').trim(),estado:g('tfEst'),notas:g('tfNotas').trim(),
+      rec:{on:$t('#tfRecOn').checked,cuando:g('tfCuando'),horaEnvio:g('tfHoraEnv')||cfg.horaEnvio,msg:g('tfMsg')===cfg.plantilla?'':g('tfMsg')}});
+    const upd=()=>{$t('#tfRecBox').style.display=$t('#tfRecOn').checked?'':'none';const x=leer();if(!x.fecha)return;const s=sendAt(x);$t('#tfCuandoTxt').textContent='Se va a enviar el '+s.toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'numeric'})+' a las '+pad(s.getHours())+':'+pad(s.getMinutes())+' hs.'+(s<new Date()&&base(x)>new Date()?' (Ese horario ya pasó: no va a saltar el cartel. Si querés, mandalo desde "Recordatorios para enviar ahora" en la agenda.)':'');};
+    ['tfRecOn','tfCuando','tfHoraEnv','tfFecha','tfHora'].forEach(id=>$t('#'+id).addEventListener('input',upd));$t('#tfRecOn').onchange=upd;upd();
+    $t('#tfPat').addEventListener('change',()=>{const p=g('tfPat').trim().toUpperCase();const tr=((typeof db!=='undefined'&&db.trabajos)||[]).filter(x=>x.vehiculo&&x.vehiculo.patente===p).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];if(!tr)return;
+      if(!g('tfCli'))$t('#tfCli').value=(tr.cliente&&tr.cliente.nombre)||'';if(!g('tfTel'))$t('#tfTel').value=(tr.cliente&&tr.cliente.telefono)||'';if(!g('tfVeh'))$t('#tfVeh').value=[tr.vehiculo.marca,tr.vehiculo.modelo].filter(Boolean).join(' ');});
+    $t('#tnBack').onclick=volverAgenda;$t('#tfCancel').onclick=volverAgenda;
+    const re=$t('#tfReenv');if(re)re.onclick=()=>{t.recEnviado=null;re.parentElement.remove();};
+    if($t('#tfDel'))$t('#tfDel').onclick=()=>{if(confirm('¿Eliminar este turno?')){del(t.id);volverAgenda();}};
+    $t('#tfSave').onclick=()=>{const x=leer();if(!x.cliente&&!x.patente){alert('Cargá al menos el cliente o la patente.');return;}if(!x.fecha||!x.hora){alert('Elegí fecha y hora del turno.');return;}
+      if(x.rec.on&&!x.tel){if(!confirm('No cargaste teléfono: no se va a poder mandar el recordatorio por WhatsApp. ¿Guardar igual?'))return;}
+      const old=items.find(i=>i.id===x.id);if(old&&old.recEnviado&&(old.fecha!==x.fecha||old.hora!==x.hora)&&confirm('Cambiaste la fecha u hora. ¿Volver a programar el recordatorio?'))x.recEnviado=null;
+      x.recSinCartel=!!(x.rec&&x.rec.on&&sendAt(x)<=new Date());
+      put(x);volverAgenda();
+      const conf=$t('#tfConf');if(conf&&conf.checked&&x.tel)wa(x.tel,llenar(cfg.plantillaConf,x));
+      if(nuevo&&cfg.gcalAuto)gcal(x);};
+  }
+
+  // ---- conexión con la app ----
+  document.addEventListener('DOMContentLoaded',()=>{
+    const k=$t('#view-dashboard .k2');if(k)k.onclick=open;
+    const c=$t('#view-dashboard .cards');if(c&&!$t('#tnBanner')){const b=document.createElement('div');b.id='tnBanner';b.onclick=()=>{tab='agenda';verAnt=false;open();};c.insertAdjacentElement('afterend',b);}
+    loadLocal();dash();
+    if(window.Stock){const s0=Stock.start,s1=Stock.stop;Stock.start=function(){const r=s0.apply(this,arguments);try{start();}catch(e){}return r;};Stock.stop=function(){const r=s1.apply(this,arguments);try{stop();}catch(e){}return r;};}
+    setInterval(dash,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)dash();});
+  });
+  window.Turnos={start,stop,open,back:()=>{const s=$t('#tnSheet');if(!s)return false;if(s.dataset.form)render();else close();return true;},_items:()=>items,_pend:pendientes};
+})();
+</script>
+<script>
+// ===== Botón "atrás" del celular (y tecla Esc en la compu) dentro de la app =====
+(function(){
+  const q=s=>document.querySelector(s);
+  const vis=el=>!!el&&el.isConnected&&getComputedStyle(el).display!=='none';
+  const MODALES=['#tsDeliveryModal','#fotoModal','#recepcionModal','#checklistModal','#calendarioModal','#tallerModal','#usersModal','#modal'];
+  function cerrarModal(m){
+    if(m.id==='checklistModal'){ if(window.currentChecklistCat){ renderChecklist(); } else { try{ closeChecklist(false); }catch(e){ m.classList.remove('open'); } } return; }
+    if(m.id==='recepcionModal'){ try{ closeRecepcion(); }catch(e){ m.classList.remove('open'); } return; }
+    if(m.id==='modal'){ const p=q('#ownPanel'); if(p&&!p.hidden){ p.hidden=true; return; } if(sucio&&!confirm('¿Salir del trabajo sin guardar? Los cambios que no guardaste se pierden.')) return; }
+    const x=m.querySelector('.sheet-head .icon-btn')||[...m.querySelectorAll('button')].find(b=>/cancelar|volver|cerrar/i.test(b.textContent));
+    if(x) x.click(); else m.classList.remove('open');
+  }
+  // Devuelve true si cerró algo
+  function atras(){
+    let el;
+    if((el=q('#tnCartel'))){ const b=el.querySelector('#tcLuego'); b?b.click():el.remove(); return true; }
+    if((el=q('#skVer'))){ el.remove(); return true; }
+    if((el=q('#tsScan'))){ const x=el.querySelector('.tss-x'); x?x.click():el.remove(); return true; }
+    if((el=q('#stockSheet'))){ el.remove(); return true; }
+    if(window.Turnos&&Turnos.back&&Turnos.back()) return true;
+    for(const sel of MODALES){ const m=q(sel); if(m&&m.classList.contains('open')){ cerrarModal(m); return true; } }
+    const abiertos=[...document.querySelectorAll('.modal.open')]; if(abiertos.length){ cerrarModal(abiertos[abiertos.length-1]); return true; }
+    const act=q('.nav-btn.active'); if(act&&act.dataset.view!=='dashboard'){ const d=q('.nav-btn[data-view="dashboard"]'); if(d){ d.click(); window.scrollTo(0,0); return true; } }
+    return false;
+  }
+  let sucio=false;
+  document.addEventListener('input',e=>{ if(e.target&&e.target.closest&&e.target.closest('#modal')) sucio=true; },true);
+  document.addEventListener('click',e=>{ if(e.target&&e.target.closest&&e.target.closest('#btnGuardar')) sucio=false; },true);
+  document.addEventListener('DOMContentLoaded',()=>{ const m=q('#modal'); if(m) new MutationObserver(()=>{ if(m.classList.contains('open')&&!m._was) sucio=false; m._was=m.classList.contains('open'); }).observe(m,{attributes:true,attributeFilter:['class']}); });
+  // Se mantienen hasta 4 entradas de "colchón" en el historial. Chrome salta las entradas creadas
+  // sin que el usuario toque la pantalla, por eso se agregan en cada toque y no al apretar atrás.
+  const nivel=()=>(history.state&&history.state.tsGuard)||0;
+  const guard=()=>{ let d=nivel(); while(d<4){ d++; history.pushState({tsGuard:d},''); } };
+  let salirArm=0;
+  function aviso(txt){ let t=q('#tsBackToast'); if(!t){ t=document.createElement('div'); t.id='tsBackToast'; t.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(96px + env(safe-area-inset-bottom,0px));z-index:10050;background:#1f2937;color:#f1f4f9;border:1px solid #334155;border-radius:99px;padding:10px 18px;font-size:14px;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.4)'; document.body.appendChild(t); }
+    t.textContent=txt; t.style.display='block'; clearTimeout(t._h); t._h=setTimeout(()=>{ t.style.display='none'; },2000); }
+  window.addEventListener('popstate',()=>{
+    if(atras()){ if(nivel()===0) history.pushState({tsGuard:1},''); return; }
+    if(Date.now()-salirArm<2000){ history.go(-(nivel()+1)); return; }   // segundo "atrás": sale de la app
+    salirArm=Date.now(); aviso('Tocá atrás otra vez para salir');
+    if(nivel()===0) history.pushState({tsGuard:1},'');
+  });
+  document.addEventListener('pointerdown',guard,{capture:true,passive:true});
+  document.addEventListener('touchstart',guard,{capture:true,passive:true});
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented){ if(atras()) e.preventDefault(); } });
+  if(document.readyState!=='loading') guard(); else document.addEventListener('DOMContentLoaded',guard);
+  window.tsAtras=atras;
 })();
 </script>
 </body>
